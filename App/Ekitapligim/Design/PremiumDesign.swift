@@ -15,6 +15,11 @@ enum PremiumStyle {
     static let navy = Color(hex: 0x153E43)
     static let gold = Color(hex: 0xF2D19A)
     static let cream = Color(hex: 0xFFF9EB)
+    /// Header of the order summary and purchase status cards, as on Android.
+    static var statusHero: LinearGradient {
+        LinearGradient(colors: [Color(hex: 0x101F34), Color(hex: 0x203A55), Color(hex: 0x101D30)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
 }
 
 struct PremiumHeroCard: View {
@@ -290,7 +295,8 @@ struct PremiumExtraBenefitsCard: View {
     }
 }
 
-/// A label for the existing purchase button; it has no selection or billing state.
+/// A plan row. With `isSelected` set it is a radio option and `PremiumCheckoutPanel` below it
+/// starts the purchase; without it, the card keeps its inline purchase label.
 struct PremiumPlanCard: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -299,9 +305,45 @@ struct PremiumPlanCard: View {
     let period: String
     var tagline: String? = nil
     var isYearly = false
+    var isSelected: Bool? = nil
+    var dailyDownloads: Int? = nil
+
+    private var highlighted: Bool { isSelected ?? isYearly }
+    /// The selected plan becomes the dark scenic card of the Android checkout.
+    private var featured: Bool { isSelected == true }
+    private var ink: Color { featured ? Color(hex: 0xF3F7FF) : PremiumStyle.ink }
+    private var muted: Color { featured ? Color(hex: 0xD2E8EA) : PremiumStyle.muted }
+    private var accent: Color { featured ? Color(hex: 0x71E5CD) : PremiumStyle.accent }
+    private var chip: Color { featured ? Color(hex: 0x105454) : PremiumStyle.accent.opacity(0.12) }
+    private var line: Color { featured ? Color(hex: 0x316369) : PremiumStyle.border }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                if isSelected != nil {
+                    Image(systemName: featured ? "medal.fill" : "calendar")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(featured ? PremiumStyle.gold : accent)
+                        .frame(width: 32, height: 32)
+                        .background(chip, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .accessibilityHidden(true)
+                }
+                Text(name)
+                    .font(.headline)
+                    .foregroundStyle(ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let isSelected {
+                    radio(isSelected)
+                } else if dynamicTypeSize <= .xLarge {
+                    Image(systemName: "arrow.up.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PremiumStyle.accent)
+                        .fixedSize()
+                        .accessibilityHidden(true)
+                }
+            }
             if isYearly {
                 Label(PremiumDesignL10n.text("plans.yearlyBadge"), systemImage: "star.fill")
                     .font(.caption2.weight(.bold))
@@ -311,60 +353,413 @@ struct PremiumPlanCard: View {
                     .padding(.vertical, 6)
                     .background(PremiumStyle.gold, in: RoundedRectangle(cornerRadius: 8))
             }
-            HStack(alignment: .top, spacing: 12) {
-                Text(name)
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if dynamicTypeSize <= .xLarge {
-                    Image(systemName: "arrow.up.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PremiumStyle.accent)
-                        .fixedSize()
-                        .accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 10) {
+                    priceText
+                    Spacer(minLength: 0)
+                    downloads
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    priceText
+                    downloads
                 }
             }
-            Text(price)
-                .font(.title2.weight(.bold))
-                .fixedSize(horizontal: false, vertical: true)
             Text(period)
                 .font(.caption)
-                .foregroundStyle(PremiumStyle.muted)
-            Divider().overlay(PremiumStyle.border)
+                .foregroundStyle(muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if featured {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(["plans.benefit.content", "plans.benefit.adFree"], id: \.self) { key in
+                        Label {
+                            Text(PremiumDesignL10n.text(key)).foregroundStyle(ink)
+                        } icon: {
+                            Image(systemName: "checkmark").foregroundStyle(accent)
+                        }
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Rectangle().fill(line).frame(height: 1).accessibilityHidden(true)
             if let tagline {
                 Text(tagline)
                     .font(.caption)
-                    .foregroundStyle(PremiumStyle.muted)
+                    .foregroundStyle(muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            PremiumActionLabel(title: L10n.premiumPurchaseAction, systemImage: "lock.shield", trailingSystemImage: "arrow.right")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(isEnabled ? PremiumStyle.navy : PremiumStyle.ink)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 13)
-                .frame(minHeight: 48)
-                .background(isEnabled ? PremiumStyle.gold : PremiumStyle.border, in: RoundedRectangle(cornerRadius: 14))
+            if isSelected == nil {
+                PremiumActionLabel(title: L10n.premiumPurchaseAction, systemImage: "lock.shield", trailingSystemImage: "arrow.right")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(isEnabled ? PremiumStyle.navy : PremiumStyle.ink)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
+                    .frame(minHeight: 48)
+                    .background(isEnabled ? PremiumStyle.gold : PremiumStyle.border, in: RoundedRectangle(cornerRadius: 14))
+            }
         }
-        .foregroundStyle(PremiumStyle.ink)
+        .foregroundStyle(ink)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
+        .background { cardBackground }
+        .clipShape(shape)
+        .overlay {
+            shape
+                .strokeBorder(featured ? PremiumStyle.gold : highlighted ? PremiumStyle.accent : PremiumStyle.border,
+                              lineWidth: highlighted ? 2 : 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: featured ? Color(hex: 0x0A2232).opacity(0.22) : .clear, radius: 12, y: 6)
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected == true ? .isSelected : [])
+    }
+
+    private var priceText: some View {
+        Text(price)
+            .font(.title2.weight(.bold))
+            .foregroundStyle(ink)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var downloads: some View {
+        if let dailyDownloads {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.down.to.line").accessibilityHidden(true)
+                Text(String(format: PremiumDesignL10n.text("plans.dailyDownloads"), dailyDownloads))
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(accent)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func radio(_ selected: Bool) -> some View {
+        ZStack {
+            Circle().strokeBorder(selected ? PremiumStyle.gold : muted, lineWidth: 2)
+            if selected { Circle().fill(PremiumStyle.gold).padding(5) }
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var cardBackground: some View {
+        if featured {
+            ZStack {
+                LinearGradient(colors: [Color(hex: 0x0A2232), Color(hex: 0x092E3C), Color(hex: 0x0A4249)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Image("catalog_scenic_reading")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .clipped()
+                    .accessibilityHidden(true)
+                LinearGradient(colors: [Color(hex: 0x081F2C), Color(hex: 0x082832).opacity(0.96),
+                                        Color(hex: 0x07424A).opacity(0.83)],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+        } else {
             LinearGradient(
-                colors: [isYearly ? PremiumStyle.highlight : PremiumStyle.surface, PremiumStyle.surface],
+                colors: [highlighted ? PremiumStyle.highlight : PremiumStyle.surface, PremiumStyle.surface],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(isYearly ? PremiumStyle.accent : PremiumStyle.border, lineWidth: isYearly ? 2 : 1)
-                .allowsHitTesting(false)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }
+
+/// Payment methods for the selected plan, shown right under its card as on Android: card (iyzico,
+/// the website price), App Store (StoreKit, unchanged) and restoring earlier purchases.
+struct PremiumCheckoutPanel: View {
+    let offer: PremiumOffer
+    let isSignedIn: Bool
+    var cardBusy = false
+    var appStoreBusy = false
+    var cardEnabled = true
+    var appStoreEnabled = true
+    var isRestoring = false
+    var restoreEnabled = true
+    let onCard: () -> Void
+    let onAppStore: () -> Void
+    var onRestore: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(PremiumCheckoutPresentation.selectedPackage(offer.name))
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(PremiumStyle.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if offer.isActiveOnWebsite, let card = offer.card {
+                Label(card.endsAt > 0
+                      ? String(format: IyzicoL10n.text("checkout.activeUntil"), Self.date(card.endsAt))
+                      : IyzicoL10n.text("checkout.activeForever"),
+                      systemImage: "checkmark.seal.fill")
+                    .font(.headline)
+                    .foregroundStyle(PremiumStyle.success)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("premium.checkout.active")
+            } else if !isSignedIn {
+                PremiumPayButtonLabel(title: PremiumDesignL10n.text("checkout.signIn"))
+                    .environment(\.isEnabled, false)
+            } else {
+                if let card = offer.card {
+                    Button(action: onCard) {
+                        PremiumPayButtonLabel(
+                            title: cardBusy ? IyzicoL10n.text("checkout.preparing")
+                                : PremiumOffer.cardTitle(price: IyzicoCheckoutPolicy.lira(card.amountMinor)),
+                            systemImage: "creditcard", isBusy: cardBusy)
+                    }
+                    .buttonStyle(PremiumPressStyle())
+                    .disabled(!cardEnabled || cardBusy || appStoreBusy)
+                    .accessibilityIdentifier("premium.checkout.card")
+                    PremiumMethodNote(text: IyzicoL10n.text("method.cardNote"), systemImage: "checkmark.shield")
+                }
+                if let product = offer.appStore {
+                    Button(action: onAppStore) {
+                        PremiumAppStoreButtonLabel(
+                            title: appStoreBusy ? L10n.premiumPurchasing
+                                : PremiumOffer.appStoreTitle(price: product.displayPrice),
+                            isBusy: appStoreBusy)
+                    }
+                    .buttonStyle(PremiumPressStyle())
+                    .disabled(!appStoreEnabled || cardBusy || appStoreBusy)
+                    .accessibilityIdentifier("premium.checkout.appStore")
+                    PremiumMethodNote(text: PremiumCheckoutPresentation.billingNote(for: product.id))
+                }
+            }
+            if isSignedIn, let onRestore {
+                Button(action: onRestore) {
+                    PremiumRestoreButtonLabel(isRestoring: isRestoring)
+                }
+                .buttonStyle(PremiumPressStyle())
+                .disabled(!restoreEnabled || isRestoring || cardBusy || appStoreBusy)
+                .accessibilityIdentifier("premium.restore")
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, 2)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("premium.checkout")
+    }
+
+    private static func date(_ seconds: Int64) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        formatter.timeZone = TimeZone(identifier: "Europe/Istanbul")
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(seconds)))
+    }
+}
+
+/// A short explanation under each payment method.
+struct PremiumMethodNote: View {
+    let text: String
+    var systemImage = "info.circle"
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(PremiumStyle.accent)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(PremiumStyle.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// The outlined pill that restores App Store purchases and re-reads card memberships.
+struct PremiumRestoreButtonLabel: View {
+    @Environment(\.isEnabled) private var isEnabled
+    var isRestoring = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        HStack(spacing: 8) {
+            if isRestoring {
+                ProgressView().tint(PremiumStyle.accent).controlSize(.small).fixedSize()
+            } else {
+                Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true)
+            }
+            Text(isRestoring ? IyzicoL10n.text("restore.checking") : L10n.premiumRestore)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(isEnabled || isRestoring ? PremiumStyle.accent : PremiumStyle.muted)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .overlay { shape.strokeBorder(PremiumStyle.border, lineWidth: 1) }
+        .contentShape(shape)
+    }
+}
+
+/// The second payment method: an outlined App Store button sized like the card button.
+struct PremiumAppStoreButtonLabel: View {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: String
+    var isBusy = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        let active = isEnabled || isBusy
+        let showIcons = dynamicTypeSize <= .xLarge
+        HStack(spacing: 8) {
+            if isBusy {
+                ProgressView().controlSize(.small).frame(width: 20)
+            } else if showIcons {
+                Image(systemName: "apple.logo")
+                    .font(.body)
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+            if !isBusy, showIcons {
+                Image(systemName: "arrow.right")
+                    .font(.footnote.weight(.semibold))
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(active ? PremiumStyle.ink : PremiumStyle.muted)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(PremiumStyle.surface, in: shape)
+        .overlay { shape.strokeBorder(PremiumStyle.border, lineWidth: 1) }
+        .contentShape(shape)
+    }
+}
+
+/// The gold card-payment button of the Android checkout: icon and label centred, arrow trailing.
+struct PremiumPayButtonLabel: View {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: String
+    var systemImage = "lock.fill"
+    var isBusy = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        let active = isEnabled || isBusy
+        let showIcons = dynamicTypeSize <= .xLarge
+        HStack(spacing: 8) {
+            if showIcons, !isBusy {
+                Color.clear.frame(width: 20, height: 1).accessibilityHidden(true)
+            }
+            HStack(spacing: 8) {
+                if isBusy {
+                    ProgressView().tint(PremiumStyle.navy).controlSize(.small).fixedSize()
+                } else if showIcons {
+                    Image(systemName: systemImage).fixedSize().accessibilityHidden(true)
+                }
+                Text(title)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+            }
+            .frame(maxWidth: .infinity)
+            if showIcons, !isBusy {
+                Image(systemName: "arrow.right")
+                    .font(.footnote.weight(.semibold))
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(active ? PremiumStyle.navy : PremiumStyle.muted)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background {
+            if active {
+                shape.fill(LinearGradient(colors: [Color(hex: 0xFFE98C), Color(hex: 0xFFBC38)],
+                                          startPoint: .top, endPoint: .bottom))
+            } else {
+                shape.fill(PremiumStyle.border.opacity(0.5))
+            }
+        }
+        .overlay { shape.strokeBorder(active ? Color(hex: 0xF3D180) : PremiumStyle.border, lineWidth: 1) }
+        .shadow(color: isEnabled && !isBusy ? Color(hex: 0xB7861F).opacity(0.3) : .clear, radius: 5, y: 3)
+        .contentShape(shape)
+    }
+}
+
+/// Purchase result card: a navy header with the state, then an optional retry.
+struct PremiumPurchaseStatusCard: View {
+    let status: PremiumPurchaseStatus
+    var onRetry: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 9) {
+                ZStack {
+                    Circle().fill(accent.opacity(0.15))
+                    if status.tone == .progress {
+                        ProgressView().tint(accent)
+                    } else {
+                        Image(systemName: status.tone == .success ? "checkmark.circle" : "exclamationmark.circle")
+                            .font(.title2)
+                            .foregroundStyle(accent)
+                    }
+                }
+                .frame(width: 49, height: 49)
+                .accessibilityHidden(true)
+                Text(status.title)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                Text(status.detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Color(hex: 0xDCE7F5))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(PremiumStyle.statusHero)
+            if let onRetry, status.tone == .failure {
+                Button(action: onRetry) {
+                    PremiumPayButtonLabel(title: PremiumDesignL10n.text("status.retry"))
+                }
+                .buttonStyle(PremiumPressStyle())
+                .padding(16)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .premiumSurface()
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("premium.purchase.status")
+    }
+
+    private var accent: Color {
+        switch status.tone {
+        case .progress: PremiumStyle.gold
+        case .success: Color(hex: 0xA4E5C8)
+        case .failure: Color(hex: 0xFFB7B5)
+        }
+    }
+}
+
 
 /// Decorative icons yield their width to the full, wrapping label at large text sizes.
 struct PremiumActionLabel: View {

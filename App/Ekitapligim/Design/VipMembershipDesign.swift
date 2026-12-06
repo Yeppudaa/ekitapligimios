@@ -384,6 +384,12 @@ struct VipPremiumCard: View {
     let isSignedIn: Bool
     let isPurchasable: Bool
     let isBusy: Bool
+    /// While the store is still loading, say so instead of reporting the offer as unavailable.
+    var isLoadingPrice = false
+    /// Card payment through iyzico, offered next to the App Store purchase when the website sells VIP.
+    var cardPrice: String? = nil
+    var isCardPurchasable = false
+    var onCardPurchase: (() -> Void)? = nil
     let onPurchase: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -504,9 +510,11 @@ struct VipPremiumCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("premium.vip.active")
         } else {
+            let showsCard = cardPrice != nil && onCardPurchase != nil && isSignedIn
+            let showsAppStore = isPurchasable && price != nil && isSignedIn
             VStack(alignment: .leading, spacing: 4) {
-                if let price, isPurchasable {
-                    Text(price)
+                if let shown = cardPrice ?? (isPurchasable ? price : nil) {
+                    Text(shown)
                         .font(.system(.title, design: .serif).weight(.bold))
                         .foregroundStyle(.white)
                 }
@@ -514,9 +522,22 @@ struct VipPremiumCard: View {
                     .font(.caption)
                     .foregroundStyle(VipStyle.lilac)
             }
-            if isPurchasable, price != nil, isSignedIn {
+            if showsCard, let onCardPurchase {
+                Button(action: onCardPurchase) {
+                    PremiumPayButtonLabel(title: PremiumOffer.cardTitle(price: cardPrice), systemImage: "creditcard.fill")
+                }
+                .buttonStyle(PremiumPressStyle())
+                .disabled(!isCardPurchasable || isBusy)
+                .accessibilityIdentifier("premium.vip.card.buy")
+                Text(IyzicoL10n.text("method.cardNote"))
+                    .font(.footnote)
+                    .foregroundStyle(Color(hex: 0xDFD8F0))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if showsAppStore {
                 Button(action: onPurchase) {
-                    PremiumActionLabel(title: VipL10n.text("vipBuy"), trailingSystemImage: "arrow.right")
+                    PremiumActionLabel(title: showsCard ? PremiumOffer.appStoreTitle(price: price) : VipL10n.text("vipBuy"),
+                                       trailingSystemImage: "arrow.right")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(VipStyle.night)
                         .padding(.horizontal, 16)
@@ -529,8 +550,10 @@ struct VipPremiumCard: View {
                 .buttonStyle(PremiumPressStyle())
                 .disabled(isBusy)
                 .accessibilityIdentifier("premium.vip.buy")
-            } else {
-                Text(isSignedIn ? VipL10n.text("vipUnavailable") : VipL10n.text("vipSignIn"))
+            }
+            if !showsCard && !showsAppStore {
+                Text(!isSignedIn ? VipL10n.text("vipSignIn")
+                     : isLoadingPrice ? VipL10n.text("vipLoadingPrice") : VipL10n.text("vipUnavailable"))
                     .font(.footnote)
                     .foregroundStyle(Color(hex: 0xDFD8F0))
                     .fixedSize(horizontal: false, vertical: true)

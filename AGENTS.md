@@ -24,6 +24,9 @@ Permanent rules for future Codex sessions working on Ekitapligim iOS.
 - No force unwraps/casts in production paths.
 - No Google Play billing code in iOS.
 - No external purchase prompts for digital content unless Apple rules and entitlements explicitly permit it.
+  Exception decided by the product owner on 2026-12-06: Premium offers "Kredi kartı ile öde" (website
+  iyzico checkout) next to the unchanged "App Store ile öde". Keep both paths; see
+  PREMIUM_CHECKOUT_PARITY_20261206.md for the App Review risk.
 
 ## Testing Expectations
 - Add tests for API request construction, decoding, error mapping, auth transitions, token refresh, reading progress, downloads, deep links, and account deletion.

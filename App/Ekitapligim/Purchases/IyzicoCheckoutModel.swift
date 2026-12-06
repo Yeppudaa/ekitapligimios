@@ -1,0 +1,48 @@
+import Foundation
+import Combine
+import EkitapligimCore
+
+/// Publishes the card (iyzico) checkout state to SwiftUI. All rules live in `IyzicoCheckoutController`.
+@MainActor final class IyzicoCheckoutModel: ObservableObject {
+    @Published private(set) var state = IyzicoCheckoutState()
+    let controller: IyzicoCheckoutController
+    private var pollTask: Task<Void, Never>?
+
+    init(service: any IyzicoCheckoutServing, membershipChanged: @escaping @MainActor (_ vip: Bool) async -> Bool) {
+        controller = IyzicoCheckoutController(service: service, membershipChanged: membershipChanged)
+        controller.didChange = { [weak self] state in self?.state = state }
+    }
+
+    var endpoint: URL { controller.endpoint }
+
+    /// The invoice form, iyzico page or a result sheet is on screen.
+    var hasActiveFlow: Bool {
+        state.openedOrder != nil || state.resultReference != nil || state.draftPlanID != nil
+    }
+    var isGuest: Bool { controller.isGuest }
+
+    func activate(account: String?) {
+        guard controller.account != account else { return }
+        controller.activate(account: account)
+        if pollTask != nil { startPolling() }
+    }
+
+    /// Loads the catalog, then polls while an order waits for iyzico, as the Android screen does.
+    func startPolling() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            await self?.controller.refresh(reportFailure: true)
+            while !Task.isCancelled {
+                let interval = IyzicoCheckoutPolicy.pollInterval(justReturned: self?.state.justReturned == true)
+                try? await Task.sleep(nanoseconds: interval)
+                guard !Task.isCancelled, let self else { return }
+                await self.controller.poll()
+            }
+        }
+    }
+
+    func stopPolling() {
+        pollTask?.cancel()
+        pollTask = nil
+    }
+}

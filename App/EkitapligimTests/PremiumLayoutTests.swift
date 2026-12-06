@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import EkitapligimCore
 @testable import Ekitapligim
 
 /// Hosted rendering checks. Run on an iOS simulator; review the attached images for text clipping.
@@ -63,6 +64,8 @@ final class PremiumLayoutTests: XCTestCase {
                 PremiumQuotaCards(availableWidth: width - 32)
                 PremiumExtraBenefitsCard()
                 plan(name: "Yıllık Premium / Annual Premium")
+                Card.checkout.view(availableWidth: width - 32)
+                Card.paid.view(availableWidth: width - 32)
             }
             let host = makeHost(AnyView(page), width: width, size: size,
                                 darkAndDisabled: darkAndDisabled)
@@ -106,7 +109,9 @@ final class PremiumLayoutTests: XCTestCase {
     }
 
     private enum Card: String, CaseIterable {
-        case hero, audio, reading, downloads, quotas, extras, plan
+        case hero, audio, reading, downloads, quotas, extras, plan, selectedPlan, checkout, guestCheckout,
+             cardOnlyCheckout, activeCheckout, verifying, paid, failed, vipLoading, vipBothMethods,
+             cardOrderOpen, cardOrderPaid
 
         @MainActor func view(availableWidth: CGFloat) -> AnyView {
             switch self {
@@ -127,7 +132,69 @@ final class PremiumLayoutTests: XCTestCase {
                     PremiumPlanCard(name: "Yıllık Premium / Annual Premium", price: "₺ 123.456,78",
                                     period: "12 ay / 12 months", tagline: "Kitaplığın yanında.", isYearly: true)
                 }.buttonStyle(PremiumPressStyle()))
+            case .selectedPlan:
+                AnyView(Button {} label: {
+                    PremiumPlanCard(name: "3 Aylık Premium / Three-Month Premium", price: "₺ 123.456,78",
+                                    period: "3 ay / 3 months", tagline: "Kitaplığın yanında.", isSelected: true,
+                                    dailyDownloads: 15)
+                }.buttonStyle(PremiumPressStyle()))
+            case .checkout:
+                AnyView(Self.checkout(signedIn: true))
+            case .guestCheckout:
+                AnyView(Self.checkout(signedIn: false))
+            case .verifying:
+                AnyView(PremiumPurchaseStatusCard(status: PremiumPurchaseStatus(
+                    tone: .progress, title: "Ödeme doğrulanıyor", detail: "Apple onayından sonra üyeliğin hesabına tanımlanacak.")))
+            case .paid:
+                AnyView(PremiumPurchaseStatusCard(status: PremiumPurchaseStatus(
+                    tone: .success, title: "Ödeme onaylandı", detail: "VIP Premium üyeliğin hesabına tanımlandı.")))
+            case .failed:
+                AnyView(PremiumPurchaseStatusCard(status: PremiumPurchaseStatus(
+                    tone: .failure, title: "Ödeme tamamlanamadı",
+                    detail: "Apple satın alma işlemi tamamlanamadı. Payment could not be completed.")) {})
+            case .vipLoading:
+                AnyView(VipPremiumCard(isActive: false, price: nil, isSignedIn: true, isPurchasable: false,
+                                       isBusy: false, isLoadingPrice: true) {})
+            case .cardOnlyCheckout:
+                AnyView(PremiumCheckoutPanel(offer: PremiumOffer(code: "altiaylik", card: Self.cardPlan, appStore: nil),
+                                             isSignedIn: true, onCard: {}, onAppStore: {}))
+            case .activeCheckout:
+                AnyView(PremiumCheckoutPanel(offer: PremiumOffer(code: "ucaylik", card: Self.activePlan, appStore: Self.product),
+                                             isSignedIn: true, onCard: {}, onAppStore: {}))
+            case .vipBothMethods:
+                AnyView(VipPremiumCard(isActive: false, price: "₺ 123.456,78", isSignedIn: true, isPurchasable: true,
+                                       isBusy: false, cardPrice: "₺123.456,78", isCardPurchasable: true,
+                                       onCardPurchase: {}) {})
+            case .cardOrderOpen:
+                AnyView(Self.order(.open))
+            case .cardOrderPaid:
+                AnyView(Self.order(.paid))
             }
+        }
+
+        private static let cardPlan = IyzicoPlan(
+            id: 2, code: "ucaylik", title: "✨ 3 Aylık Premium / Three-Month Premium", amountMinor: 12_345_678,
+            lengthUnit: "month", lengthAmount: 3, canPurchase: true, active: false, endsAt: 0)
+        private static let activePlan = IyzicoPlan(
+            id: 2, code: "ucaylik", title: "✨ 3 Aylık Premium / Three-Month Premium", amountMinor: 12_345_678,
+            lengthUnit: "month", lengthAmount: 3, canPurchase: false, active: true, endsAt: 1_900_000_000)
+        private static let product = StoreProduct(id: "com.ekitapligim.app.premium.quarterly",
+                                                  displayName: "3 Aylık Premium", displayPrice: "₺ 123.456,78")
+
+        @MainActor private static func checkout(signedIn: Bool) -> some View {
+            PremiumCheckoutPanel(offer: PremiumOffer(code: "ucaylik", card: cardPlan, appStore: product),
+                                 isSignedIn: signedIn, onCard: {}, onAppStore: {}, onRestore: {})
+        }
+
+        @MainActor private static func order(_ status: IyzicoOrderStatus) -> some View {
+            IyzicoOrderCard(
+                order: IyzicoOrder(reference: "ref", status: status, title: "✨ 3 Aylık Premium / Three-Month Premium",
+                                   amountMinor: 12_345_678,
+                                   checkoutURL: status == .open ? URL(string: "https://cpp.iyzipay.com/?token=t") : nil,
+                                   planID: 2),
+                justReturned: false, membershipSynced: status == .paid ? false : nil, checking: false,
+                notice: "iyzico henüz bu ödeme için onay bildirmedi. iyzico hasn’t confirmed this payment yet.",
+                onContinue: {}, onRefresh: {}, onSelectPlan: {}, onSync: {})
         }
     }
 }

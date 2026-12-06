@@ -24,3 +24,4 @@
 "vipFrame" = "VIP Premium çerçevesi";
 "premiumFrame" = "Premium çerçevesi";
 "vipAlreadyActive" = "Hesabınızda VIP Premium zaten etkin. Yeniden ödeme yapmanız gerekmiyor. Satın alımınızı geri yükleyebilirsiniz.";
+"vipLoadingPrice" = "Güncel fiyat alınıyor…";

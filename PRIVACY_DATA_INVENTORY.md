@@ -1,5 +1,20 @@
 # Privacy Data Inventory
 
+## Card payments through iyzico (2026-12-06)
+Premium plans can be paid by card through the website's iyzico Checkout Form, next to the unchanged
+App Store purchase. Before opening iyzico, the app sends the signed-in account's bearer token and the
+billing details the user types (first and last name, mobile phone, city, country, billing address) to
+the first-party `https://ekitapligim.com/iyzico/mobil` endpoint. The server passes them to iyzico for
+the invoice and the payment, as the website and Android app already do. Card numbers are entered only on
+iyzico's hosted page inside a non-persistent WKWebView; the app never reads or stores them. The form
+values live in view state only and are discarded when the form closes. The request uses an ephemeral
+URLSession without cookies, credential storage, disk cache or redirects.
+
+The privacy manifest now declares PhoneNumber and PhysicalAddress (linked, no tracking,
+AppFunctionality); Name, PurchaseHistory and UserID already covered the rest. App Store Connect's
+privacy answers must add Contact Info: phone number and physical address before release. iyzico is a
+payment processor acting for Ekitaplığım; its retention follows the payment and invoicing law.
+
 ## Reading-room presentation (2026-11-15)
 
 Local request illustrations are bundled assets reused from Android. Message book cards read metadata through the existing book repository; content is held in view state and the inbox is recreated on account revision. Message formatting is local, with no analytics or new upload. Linked images load inline only for HTTPS public images on the existing `ekitapligim.com`/`www.ekitapligim.com` hosts, without adding an Authorization header. External links require an explicit user tap and open through the system URL handler.
@@ -97,6 +112,7 @@ Likely data types:
 - User Content: Google profile image used as the initial forum avatar when Google registration is used.
 - Identifiers: user ID.
 - Purchases: subscription or premium transactions, if StoreKit is enabled.
+- Contact Info: name, phone number and physical address for card payment invoices (iyzico).
 - Usage Data: reading progress/library activity.
 - Other Data: retained IP address, user agent/device-session and security records described by the published policy.
 - No analytics, advertising, tracking, ATT prompt or crash SDK is added. APNs device tokens are registered with the first-party API for account notifications, as described in the APNs inventory below.

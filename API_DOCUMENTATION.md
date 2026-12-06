@@ -415,6 +415,12 @@ IosApi 1.0.28 responds from the stored, newest signed state rather than the subm
 
 Purchase preparation uses the same POST route with `prepare_purchase=1` and required `account_name`, without a transaction. Response: `{"success":true,"app_account_token":"<UUID>"}`. The UUID is stable per XenForo user ID, persisted before opening StoreKit, and passed through `Product.PurchaseOption.appAccountToken`. A signed token tied to a different user returns the same ownership conflict, even before any receipt was previously verified. Unknown signed tokens return `409 app_account_token_unknown`; restore the server mapping from backup rather than reassigning ownership. Legacy tokenless transactions remain supported. Deploy 1.0.28 before distributing this client; failed preparation prevents the payment sheet from opening.
 
+IosApi 1.0.41 verifies `com.ekitapligim.app.premium.vip` as a non-consumable with no expiration. Preparation advertises the product in `supported_product_ids` only when the configured Premium and VIP groups both exist and are distinct. `has_vip_supporter` also reports existing VIP access from other supported sales channels. A verified VIP purchase grants both groups, and a VIP refund preserves Premium access granted by a separate purchase.
+
+### iyzico hosted card checkout
+
+`GET https://ekitapligim.com/iyzico/mobil` returns the public TRY plan catalog. With the signed-in account's mobile bearer, it also returns purchase availability and that account's latest order. `POST` to the same endpoint with form fields `plan_id`, `amount_minor`, `client_key`, `name`, `surname`, `phone`, `city`, `country`, and `address` starts checkout. Retrying the same attempt reuses `client_key`. `POST operation=status` explicitly rechecks the latest order. The hosted page submits to `/iyzico/donus` and redirects to `/iyzico/mobil-sonuc`. The app reloads the order and then `me/subscription` after a verified paid status. The hosted page handles card details.
+
 ### POST `/billing/app-store/notifications`
 Auth: server-to-server from Apple.
 Response: 200 after verification and entitlement update.

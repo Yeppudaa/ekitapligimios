@@ -104,6 +104,53 @@ final class EkitapligimUITests: XCTestCase {
         XCTAssertFalse(filtersButton.frame.intersects(menuButton.frame))
     }
 
+    func testCaptureVipPremiumReviewScreenshot() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-modern-parity-ui-fixture", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchEnvironment["MODERN_PARITY_SCREEN"] = "vip-review"
+        app.launchEnvironment["MODERN_PARITY_STANDARD_MEMBER"] = "1"
+        app.launch()
+
+        let shortcut = app.buttons["premium.vip.shortcut"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 20))
+        shortcut.tap()
+
+        let buy = app.buttons["premium.vip.buy"]
+        XCTAssertTrue(buy.waitForExistence(timeout: 10))
+        XCTAssertTrue(buy.isHittable)
+        XCTAssertTrue(buy.isEnabled)
+        XCTAssertTrue(app.staticTexts["₺4.999,99"].exists)
+        keepScreenshot(named: "VIP-Premium-App-Review")
+    }
+
+    func testVipShowsBothPaymentMethodsAndCardOpensBillingForm() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-modern-parity-ui-fixture", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchEnvironment["MODERN_PARITY_SCREEN"] = "vip-card-review"
+        app.launchEnvironment["MODERN_PARITY_STANDARD_MEMBER"] = "1"
+        app.launch()
+
+        let shortcut = app.buttons["premium.vip.shortcut"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 20))
+        shortcut.tap()
+        let card = app.buttons["premium.vip.card.buy"]
+        let appStore = app.buttons["premium.vip.buy"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(appStore.exists)
+        XCTAssertTrue(card.isEnabled)
+        XCTAssertTrue(appStore.isEnabled)
+        for _ in 0..<4 where !card.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(card.isHittable)
+        card.tap()
+
+        let name = app.textFields["iyzico.field.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        let submit = app.buttons["iyzico.form.submit"]
+        XCTAssertTrue(submit.exists)
+        XCTAssertFalse(submit.isEnabled)
+        keepScreenshot(named: "VIP-iyzico-billing-form")
+    }
+
     func testCaptureAppStoreScreenshots() throws {
         let app = launchApp()
         XCTAssertTrue(app.buttons["Menü"].waitForExistence(timeout: 15))

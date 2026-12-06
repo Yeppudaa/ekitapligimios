@@ -10,12 +10,17 @@ struct PremiumView: View {
         EKitapligimScreen {
             PremiumContentView(
                 storeKit: container.storeKit,
+                iyzico: container.iyzicoCheckout,
                 subscription: container.subscription,
                 isSignedIn: container.isSignedIn,
                 termsURL: container.config.termsURL,
                 privacyURL: container.config.privacyPolicyURL
             )
         }
+        .iyzicoCheckoutFlow(container.iyzicoCheckout)
+        .onAppear { container.iyzicoCheckout.startPolling() }
+        // Presenting the card flow full screen can hide this view; keep polling while a payment is in progress.
+        .onDisappear { if !container.iyzicoCheckout.hasActiveFlow { container.iyzicoCheckout.stopPolling() } }
     }
 }
 
@@ -23,6 +28,7 @@ struct PremiumView: View {
 private struct PremiumContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var storeKit: StoreKitPurchaseService
+    @ObservedObject var iyzico: IyzicoCheckoutModel
     let subscription: SubscriptionDTO?
     let isSignedIn: Bool
     let termsURL: URL
@@ -30,6 +36,10 @@ private struct PremiumContentView: View {
     @State private var isManagingSubscriptions = false
     @State private var operationErrorMessage: String?
     @State private var operationErrorTitle = L10n.premiumPurchaseFailed
+    @State private var selectedOfferCode: String?
+    @State private var cardConfirmPlan: IyzicoPlan?
+    @State private var isRestoring = false
+    @State private var restoredWebsiteMembership = false
 
     private var hasPremium: Bool {
         subscription?.isPremium == true || storeKit.entitlement.isActive
@@ -38,6 +48,21 @@ private struct PremiumContentView: View {
     private var hasVip: Bool {
         subscription?.isVipSupporter == true || storeKit.serverReportsVip
             || (storeKit.entitlement.isActive && storeKit.entitlement.productID == PremiumProductCatalog.vipID)
+            || iyzico.state.catalog?.vipSupporterPlan?.active == true
+    }
+
+    private var offers: [PremiumOffer] {
+        PremiumOffer.plans(appStore: storeKit.products, card: iyzico.state.catalog)
+    }
+
+    /// Card checkout needs the signed-in account and no unresolved iyzico order.
+    private var cardBlocked: Bool {
+        !isSignedIn || iyzico.isGuest || iyzico.state.catalog?.checkoutReady != true
+            || iyzico.state.awaitingPayment || iyzico.state.checking || paymentInProgress
+    }
+
+    private var paymentInProgress: Bool {
+        isRestoring || isPurchasingAppStore || iyzico.state.busy || iyzico.hasActiveFlow
     }
 
     var body: some View {
@@ -58,8 +83,8 @@ private struct PremiumContentView: View {
                         benefitsSection(availableWidth: min(600, max(0, geometry.size.width - 32)))
                         statusSection
                         productsSection.id("premium.plans")
-                        vipSection.id("premium.vip")
                         operationSection
+                        vipSection.id("premium.vip")
                         actionsSection
                         legalSection
                     }
@@ -109,7 +134,32 @@ private struct PremiumContentView: View {
         } message: { notice in
             Text(notice.message)
         }
+        .alert(IyzicoL10n.text("confirm.title"), isPresented: Binding(
+            get: { cardConfirmPlan != nil },
+            set: { if !$0 { cardConfirmPlan = nil } }
+        ), presenting: cardConfirmPlan) { plan in
+            Button(IyzicoL10n.text("confirm.continue")) {
+                cardConfirmPlan = nil
+                payByCard(plan, confirmed: true)
+            }
+            Button(L10n.premiumManageSubscriptions) {
+                cardConfirmPlan = nil
+                isManagingSubscriptions = true
+            }
+            Button(L10n.commonClose, role: .cancel) { cardConfirmPlan = nil }
+        } message: { _ in
+            Text(IyzicoL10n.text("confirm.body"))
+        }
+        .onChange(of: iyzico.controller.account) {
+            cardConfirmPlan = nil
+            operationErrorMessage = nil
+            restoredWebsiteMembership = false
+        }
         .task {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-modern-parity-ui-fixture"),
+               ["vip-review", "vip-card-review"].contains(ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] ?? "") { return }
+            #endif
             await storeKit.prepare()
             await storeKit.refreshVipAvailability()
         }
@@ -161,8 +211,12 @@ private struct PremiumContentView: View {
     private var productsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             PremiumSectionHeading(title: L10n.premiumPlans, subtitle: PremiumDesignL10n.text("plans.subtitle"))
-            if storeKit.products.isEmpty {
-                if case .loading = storeKit.state {
+            if let order = iyzico.state.order, !iyzico.isGuest {
+                cardOrderCard(order)
+            }
+            if offers.isEmpty {
+                if storeKit.state == .loading || storeKit.state == .notLoaded
+                    || (iyzico.state.catalog == nil && iyzico.state.error == nil) {
                     ProgressView(L10n.premiumLoading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -170,29 +224,54 @@ private struct PremiumContentView: View {
                         .premiumSurface()
                 } else {
                     PremiumNotice(message: L10n.premiumProductsFailed, systemImage: "info.circle", tone: PremiumStyle.muted)
+                    Button(L10n.commonRetry) { retryOffers() }
+                        .frame(minHeight: 44)
                 }
             } else {
-                ForEach(storeKit.products) { product in
+                let selectedCode = PremiumOffer.resolvedSelection(selectedOfferCode, in: offers)
+                ForEach(offers) { offer in
+                    let isSelected = offer.code == selectedCode
+                    let productID = offer.appStore?.id ?? PremiumOffer.productID(for: offer.code) ?? ""
                     Button {
-                        Task {
-                            await storeKit.purchase(productID: product.id)
-                            if case .failed(let message) = storeKit.state {
-                                operationErrorTitle = L10n.premiumPurchaseFailed
-                                operationErrorMessage = message
-                            }
-                        }
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { selectedOfferCode = offer.code }
                     } label: {
                         PremiumPlanCard(
-                            name: product.displayName,
-                            price: product.displayPrice,
-                            period: PremiumProductCatalog.period(for: product.id),
-                            tagline: PremiumProductCatalog.tagline(for: product.id),
-                            isYearly: PremiumProductCatalog.subscriptionMonths(for: product.id) == 12
+                            name: offer.name,
+                            price: offer.price,
+                            period: PremiumProductCatalog.period(for: productID),
+                            tagline: PremiumProductCatalog.tagline(for: productID),
+                            isYearly: offer.isYearly,
+                            isSelected: isSelected,
+                            dailyDownloads: offer.dailyDownloads
                         )
                     }
                     .buttonStyle(PremiumPressStyle())
-                    .disabled(!isSignedIn || isBusy)
-                    .accessibilityIdentifier("premium.product.\(product.id)")
+                    .disabled(isPurchasingAppStore)
+                    .accessibilityIdentifier("premium.plan.\(offer.code)")
+                    if isSelected {
+                        PremiumCheckoutPanel(
+                            offer: offer,
+                            isSignedIn: isSignedIn,
+                            cardBusy: iyzico.state.busy && iyzico.state.draftPlanID == offer.card?.id,
+                            appStoreBusy: offer.appStore.map { storeKit.state == .purchasing(productID: $0.id) } ?? false,
+                            cardEnabled: offer.card?.canPurchase == true && !cardBlocked,
+                            appStoreEnabled: !isBusy && !paymentInProgress && !iyzico.state.awaitingPayment,
+                            isRestoring: isRestoring,
+                            restoreEnabled: !isBusy && !paymentInProgress,
+                            onCard: { payByCard(offer.card) },
+                            onAppStore: { payWithAppStore(offer.appStore?.id) },
+                            onRestore: { restorePurchases() }
+                        )
+                        .transition(.opacity)
+                    }
+                }
+                if iyzico.state.catalog?.checkoutReady == false || (iyzico.state.catalog == nil && iyzico.state.error != nil) {
+                    PremiumNotice(message: iyzico.state.error ?? IyzicoL10n.text("checkout.unavailable"), systemImage: "creditcard.trianglebadge.exclamationmark",
+                                  tone: PremiumStyle.muted)
+                    Button(L10n.commonRetry) { retryOffers() }
+                        .frame(minHeight: 44)
+                } else if !iyzico.hasActiveFlow, iyzico.state.order == nil, let error = iyzico.state.error {
+                    PremiumNotice(message: error, systemImage: "info.circle", tone: PremiumStyle.muted)
                 }
             }
             if !isSignedIn {
@@ -203,6 +282,54 @@ private struct PremiumContentView: View {
                 )
             }
         }
+    }
+
+    private func retryOffers() {
+        iyzico.startPolling()
+        Task { await storeKit.prepare() }
+    }
+
+    /// Card payments open the invoice form; the iyzico page and the result follow in `IyzicoCheckoutFlow`.
+    private func payByCard(_ plan: IyzicoPlan?, confirmed: Bool = false) {
+        guard let plan, !cardBlocked else { return }
+        restoredWebsiteMembership = false
+        // A renewing App Store subscription is not cancelled by a card payment; warn before charging twice.
+        let entitlement = storeKit.entitlement
+        if !confirmed, entitlement.isActive, entitlement.willAutoRenew,
+           !PremiumProductCatalog.isLifetime(entitlement.productID) {
+            cardConfirmPlan = plan
+            return
+        }
+        iyzico.controller.choose(plan)
+    }
+
+    /// The App Store path is unchanged from the StoreKit-only screen.
+    private func payWithAppStore(_ productID: String?) {
+        guard let productID, isSignedIn, !paymentInProgress, !iyzico.state.awaitingPayment else { return }
+        restoredWebsiteMembership = false
+        Task {
+            await storeKit.purchase(productID: productID)
+            if case .failed(let message) = storeKit.state {
+                operationErrorTitle = L10n.premiumPurchaseFailed
+                operationErrorMessage = message
+            } else if productID == PremiumProductCatalog.vipID {
+                await storeKit.refreshVipAvailability()
+            }
+        }
+    }
+
+    private func cardOrderCard(_ order: IyzicoOrder) -> some View {
+        IyzicoOrderCard(
+            order: order,
+            justReturned: iyzico.state.justReturned,
+            membershipSynced: iyzico.state.membershipSynced,
+            checking: iyzico.state.checking,
+            notice: iyzico.state.error ?? iyzico.state.notice,
+            onContinue: { Task { await iyzico.controller.checkOrder(resume: true) } },
+            onRefresh: { Task { await iyzico.controller.checkOrder() } },
+            onSelectPlan: { selectedOfferCode = nil },
+            onSync: { Task { await iyzico.controller.retryMembershipSync() } }
+        )
     }
 
     private func vipShortcut(_ action: @escaping () -> Void) -> some View {
@@ -233,75 +360,48 @@ private struct PremiumContentView: View {
     }
 
     private var vipSection: some View {
-        VipPremiumCard(
+        let cardPlan = iyzico.state.catalog?.vipSupporterPlan
+        return VipPremiumCard(
             isActive: hasVip,
             price: storeKit.vipProduct?.displayPrice,
             isSignedIn: isSignedIn,
             isPurchasable: storeKit.isVipSupportedByServer && storeKit.vipProduct != nil,
-            isBusy: isBusy
+            isBusy: isBusy || paymentInProgress || iyzico.state.awaitingPayment,
+            isLoadingPrice: (storeKit.vipProduct == nil && (storeKit.state == .notLoaded || storeKit.state == .loading))
+                || (cardPlan == nil && iyzico.state.catalog == nil && iyzico.state.error == nil),
+            cardPrice: cardPlan.map { IyzicoCheckoutPolicy.lira($0.amountMinor) },
+            isCardPurchasable: cardPlan?.canPurchase == true && !cardBlocked,
+            onCardPurchase: { payByCard(cardPlan) }
         ) {
-            Task {
-                await storeKit.purchase(productID: PremiumProductCatalog.vipID)
-                if case .failed(let message) = storeKit.state {
-                    operationErrorTitle = L10n.premiumPurchaseFailed
-                    operationErrorMessage = message
-                } else {
-                    await storeKit.refreshVipAvailability()
-                }
-            }
+            payWithAppStore(PremiumProductCatalog.vipID)
         }
     }
 
     @ViewBuilder
     private var operationSection: some View {
-        switch storeKit.state {
-        case .purchasing:
-            ProgressView(L10n.premiumPurchasing)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(22)
-                .premiumSurface()
-        case .purchased(let productID, _):
-            PremiumNotice(message: productID == PremiumProductCatalog.vipID ? VipL10n.text("vipVerified") : L10n.premiumPurchased,
-                          systemImage: "checkmark.seal.fill", tone: PremiumStyle.success)
-        case .restored:
-            PremiumNotice(message: L10n.premiumRestored, systemImage: "checkmark.circle.fill", tone: PremiumStyle.success)
-        case .pending:
-            PremiumNotice(message: L10n.premiumPending, systemImage: "clock", tone: PremiumStyle.muted)
-        case .failed(let message):
-            VStack(alignment: .leading, spacing: 12) {
-                Label(message, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(PremiumStyle.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button { Task { await storeKit.prepare() } } label: {
-                    actionLabel(L10n.commonRetry, systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(PremiumPressStyle())
+        if restoredWebsiteMembership && storeKit.state == .failed(message: L10n.premiumNothingToRestore) {
+            PremiumNotice(message: IyzicoL10n.text("restore.cardSynced"), systemImage: "checkmark.seal.fill", tone: PremiumStyle.success)
+        } else if let status = PremiumCheckoutPresentation.status(for: storeKit.state) {
+            PremiumPurchaseStatusCard(status: status) {
+                Task { await storeKit.prepare() }
             }
-            .padding(22)
-            .premiumSurface()
-        case .notLoaded, .loading, .available:
-            EmptyView()
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: status)
         }
     }
 
     private var actionsSection: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(spacing: 0) {
-                Button {
-                    Task {
-                        await storeKit.restore()
-                        if case .failed(let message) = storeKit.state {
-                            operationErrorTitle = L10n.premiumRestoreFailed
-                            operationErrorMessage = message
-                        }
+                // The restore pill sits under the selected plan; keep it here when no plan can be shown.
+                if offers.isEmpty {
+                    Button { restorePurchases() } label: {
+                        actionLabel(isRestoring ? IyzicoL10n.text("restore.checking") : L10n.premiumRestore,
+                                    systemImage: "clock.arrow.circlepath")
                     }
-                } label: {
-                    actionLabel(L10n.premiumRestore, systemImage: "arrow.clockwise")
+                    .disabled(!isSignedIn || isBusy || isRestoring)
+                    .accessibilityIdentifier("premium.restore")
+                    premiumDivider
                 }
-                .disabled(!isSignedIn || isBusy)
-                .accessibilityIdentifier("premium.restore")
-                premiumDivider
                 Button { isManagingSubscriptions = true } label: {
                     actionLabel(L10n.premiumManageSubscriptions, systemImage: "slider.horizontal.3")
                 }
@@ -314,6 +414,27 @@ private struct PremiumContentView: View {
                 .font(.footnote)
                 .foregroundStyle(PremiumStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Restores App Store purchases and re-reads memberships bought by card.
+    private func restorePurchases() {
+        guard isSignedIn, !paymentInProgress, !isBusy else { return }
+        let account = iyzico.controller.account
+        restoredWebsiteMembership = false
+        isRestoring = true
+        Task {
+            defer { isRestoring = false }
+            await storeKit.restore()
+            guard account == iyzico.controller.account else { return }
+            let cardRestored = await iyzico.controller.restore()
+            guard account == iyzico.controller.account else { return }
+            restoredWebsiteMembership = cardRestored
+            if case .failed(let message) = storeKit.state {
+                if cardRestored && message == L10n.premiumNothingToRestore { return }
+                operationErrorTitle = L10n.premiumRestoreFailed
+                operationErrorMessage = message
+            }
         }
     }
 
@@ -332,6 +453,10 @@ private struct PremiumContentView: View {
             .buttonStyle(PremiumPressStyle())
             .padding(.horizontal, 18)
             .premiumSurface()
+            Text(IyzicoL10n.text("legal.payments"))
+                .font(.footnote)
+                .foregroundStyle(PremiumStyle.muted)
+                .fixedSize(horizontal: false, vertical: true)
             Text(L10n.premiumRenewalDisclosure)
                 .font(.footnote)
                 .foregroundStyle(PremiumStyle.muted)
@@ -361,6 +486,11 @@ private struct PremiumContentView: View {
         .padding(.vertical, 14)
         .frame(minHeight: 52)
         .contentShape(Rectangle())
+    }
+
+    private var isPurchasingAppStore: Bool {
+        if case .purchasing = storeKit.state { return true }
+        return false
     }
 
     private var isBusy: Bool {

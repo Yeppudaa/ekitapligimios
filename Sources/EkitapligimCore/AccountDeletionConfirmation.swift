@@ -12,4 +12,19 @@ public enum AccountDeletionConfirmation {
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         return folded == "sil"
     }
+
+    public static func failureMessage(for error: Error) -> String {
+        switch error as? APIClientError {
+        case .authenticationRequired, .httpStatus(401, _):
+            return L10n.deleteAccountSignInRequired
+        case .httpStatus(_, let envelope):
+            switch envelope?.errors.first?.code {
+            case "current_password_required": return L10n.deleteAccountPasswordRequired
+            case "current_password_invalid": return L10n.deleteAccountPasswordInvalid
+            default: return L10n.deleteAccountSubmitFailed
+            }
+        default:
+            return L10n.deleteAccountSubmitFailed
+        }
+    }
 }

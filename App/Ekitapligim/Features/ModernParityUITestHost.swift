@@ -72,6 +72,9 @@ struct ModernParityUITestHost: View {
                 fixtureContainer.storeKit.stopObservingTransactions()
                 await fixtureContainer.refreshSessionData()
             }
+            if screen == "vip-review" || screen == "vip-card-review" {
+                fixtureContainer.storeKit.seedVipReviewOffer(displayPrice: "₺4.999,99")
+            }
             if screen == "catalog" { fixtureContainer.selectedTab = .catalog }
             if screen == "profile" { fixtureContainer.selectedTab = .profile }
             if socialNavigation && screen == "live" { fixtureContainer.open(route: .liveActivity) }
@@ -135,6 +138,7 @@ struct ModernParityUITestHost: View {
         case "login": LoginView()
         case "register": LoginView(initialMode: .register)
         case "chat": NavigationStack { ChatView(initialRoomID: "4") }
+        case "vip-review", "vip-card-review": NavigationStack { PremiumView() }
         case "audio", "audio-detail", "audio-library", "audio-player": audioContent
         default: Text("Unknown fixture screen").accessibilityIdentifier("modern-parity-error")
         }
@@ -196,6 +200,12 @@ private final class ModernParityProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         guard let url = request.url else { client?.urlProtocol(self, didFailWithError: URLError(.badURL)); return }
+        if url.path == "/iyzico/mobil", ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] == "vip-card-review",
+           request.httpMethod == "GET" {
+            let payload = #"{"plans":[{"id":6,"code":"vip_destekci","title":"VIP Destekçi Üyeliği","amount_minor":500000,"length_unit":"","length_amount":0,"can_purchase":true,"active":false,"ends_at":0}],"order":null,"checkout_ready":true}"#
+            deliver(url: url, status: 200, headers: ["Content-Type": "application/json"], data: Data(payload.utf8))
+            return
+        }
         if ProcessInfo.processInfo.environment["READING_ROOM_RICH_MESSAGES"] == "1",
            url.path.hasSuffix("/conversation-detail/980001"),
            URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(.init(name: "image_id", value: "21")) == true {

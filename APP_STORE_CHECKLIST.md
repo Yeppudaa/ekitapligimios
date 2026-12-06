@@ -1,5 +1,11 @@
 # App Store Checklist
 
+## Premium payment changes — 6 December 2026
+
+- [ ] Confirm the 1.1.5 signed TestFlight build and execute the on-device StoreKit and iyzico sandbox flows.
+- [ ] Add phone number and physical address for app functionality to App Store Connect privacy disclosures before public submission.
+- [ ] Resolve App Review eligibility for the embedded iyzico option in the Turkish storefront and verify the reviewer account can sign in. [Premium checkout validation](PREMIUM_CHECKOUT_PARITY_20261206.md)
+
 ## Current release review — 2026-11-03
 
 This section describes the current candidate; earlier dated checklists are historical evidence, not approval for today's source. See [current review](RELEASE_REVIEW_20261103.md).

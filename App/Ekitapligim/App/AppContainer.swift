@@ -24,6 +24,7 @@ final class AppContainer: ObservableObject {
             activateReaderAccount()
             activateAssistantAccount()
             activateGiftWheelAccount()
+            iyzicoCheckout.activate(account: currentAccount)
         }
     }
     private var sessionGeneration = UUID()
@@ -183,6 +184,25 @@ final class AppContainer: ObservableObject {
         return GiftWheelModel(service: service, pendingStore: FileGiftWheelPendingStore(directory: directory))
     }()
 
+    /// Card payments through the website's iyzico checkout, offered next to the App Store.
+    lazy var iyzicoCheckout: IyzicoCheckoutModel = {
+        let client = apiClient
+        let service = IyzicoCheckoutRepository(webBaseURL: config.webBaseURL, tokens: tokenStore, refresh: { token in
+            _ = try await client.refreshAccessToken(afterUnauthorized: token)
+        }, session: audioURLSession)
+        let model = IyzicoCheckoutModel(service: service) { [weak self] vip in
+            guard let self, await self.refreshPremiumStatus() else { return false }
+            return vip ? self.subscription?.isVipSupporter == true : self.subscription?.isPremium == true
+        }
+        model.activate(account: currentAccountName)
+        return model
+    }()
+
+    private var currentAccountName: String? {
+        if case .signedIn(let session) = authState { return session.username }
+        return nil
+    }
+
     private func activateGiftWheelAccount() {
         if case .signedIn(let session) = authState { giftWheelModel.controller.activate(account: session.username) }
         else { giftWheelModel.controller.activate(account: nil) }
@@ -279,7 +299,7 @@ final class AppContainer: ObservableObject {
             self?.applyCounts(counts)
         }
         self.storeKit.entitlementDidChange = { [weak self] in
-            await self?.refreshPremiumStatus()
+            _ = await self?.refreshPremiumStatus()
         }
         sessionLifecycle.configure(
             onRefreshed: { [weak self] session in
@@ -415,11 +435,13 @@ final class AppContainer: ObservableObject {
         applyCounts(counts)
     }
 
-    func refreshPremiumStatus() async {
+    @discardableResult
+    func refreshPremiumStatus() async -> Bool {
         let generation = sessionGeneration
         guard isSignedIn, let updated = try? await subscriptions.subscription(),
-              generation == sessionGeneration, isSignedIn, !Task.isCancelled else { return }
+              generation == sessionGeneration, isSignedIn, !Task.isCancelled else { return false }
         subscription = updated
+        return true
     }
 
     @discardableResult

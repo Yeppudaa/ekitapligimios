@@ -1,5 +1,21 @@
 # App Store Metadata Draft
 
+## TestFlight 1.1.5 — 6 December 2026
+
+Premium and VIP Supporter show App Store payment and, when the first-party catalog offers it, one-time card payment using iyzico's hosted checkout. The draft for testers covers plan selection, purchase, cancellation, recovery after closing the payment page, and restoring purchases. The device test plan and the App Review limitation for external payments are documented in [Premium checkout validation](PREMIUM_CHECKOUT_PARITY_20261206.md).
+
+## VIP Premium — 19 November 2026
+
+App Store Connect product `com.ekitapligim.app.premium.vip` (Apple ID `6836663345`) is a one-time non-consumable purchase. The display name is VIP Premium in Turkish and US English. All 175 storefronts are selected. The Türkiye base price is ₺4.999,99, with Apple-equivalent prices elsewhere. The iPhone review screenshot was uploaded and the [product submission](https://appstoreconnect.apple.com/apps/6789584323/distribution/reviewsubmissions/details/cc5fa247-f67d-49f3-a155-6d9a9e9ccf59) is Waiting for Review. See [VIP Premium validation](VIP_PREMIUM_PARITY_20261118.md) for the current availability and test status.
+
+[App Store 1.1.4 (53)](https://appstoreconnect.apple.com/apps/6789584323/distribution/reviewsubmissions/details/4f697e56-a54f-4a4d-aa5b-2ecdae0a58a8) was submitted separately and is Waiting for Review. Automatic release after Apple approval is selected. Turkish What's New:
+
+> VIP Premium ile Ekitaplığım deneyiminizi genişletin. Tek ödemeyle süresiz Premium erişimi, günde 50 kitap indirme, ayda 20 kitap isteği, özel VIP profil görünümü ve öncelikli destek sizi bekliyor.
+>
+> • Kitap isteklerinde güncel bilgileri görün ve arşivlenen isteklerden ilgili kitaba geçin.
+> • Canlı sohbette yanıtı iptal ettiğinizde klavye kapanır. Premium üye adları VoiceOver ile daha anlaşılır okunur.
+> • Büyük yazı boyutlarında yazar ve yayınevi listeleri daha akıcı. Ana sayfadaki kitaplık sayaçlarının hizası düzeltildi ve uzun listelerde Daha fazla göster düğmesine ulaşmak kolaylaştı.
+
 ## Unreleased design notes — 2026-11-15
 
 Draft Turkish release copy: “Kitap Gündemi artık görselli, bütünleşik bir alanda. Mesajlarda kitap önizlemeleri, paylaşılan görseller ve önceki mesajlara erişimi geliştirdik. Kitap isteği bilgilendirmelerini yeniledik; yorum ve mesaj gönderimindeki hata durumlarını iyileştirdik.”

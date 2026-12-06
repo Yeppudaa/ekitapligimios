@@ -54,7 +54,7 @@ struct DeleteAccountView: View {
             isSubmitted = true
             statusMessage = L10n.deleteAccountSubmitted
         } catch {
-            statusMessage = L10n.deleteAccountSubmitFailed
+            statusMessage = AccountDeletionConfirmation.failureMessage(for: error)
         }
     }
 }

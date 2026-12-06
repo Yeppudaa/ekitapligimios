@@ -1,0 +1,49 @@
+# Premium checkout: card (iyzico) and App Store (2026-12-06)
+
+The product owner chose to offer both payment methods on iOS:
+
+- **Kredi kartı ile öde** — the website's iyzico Checkout Form, the same flow as Android 1.2.83.
+- **App Store ile öde** — the existing StoreKit 2 purchase, unchanged.
+
+App Review risk: The embedded card checkout for digital membership can block App Review in Türkiye under
+Guidelines 3.1.1 and 3.1.1(a). The owner chose to keep both buttons. Disclose both payment methods in
+the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#payments)
+
+## Flow
+1. Plan cards are radio options; the yearly plan is preselected. Each card shows the website (TRY) price.
+2. The selected plan expands to show the two methods with separate prices and localized billing terms.
+3. Card: invoice form (name, surname, mobile, city, country, address) → iyzico page in a non-persistent
+   WKWebView → iyzico returns to `/iyzico/mobil-sonuc`, the page closes and the order is checked.
+4. The order card (open, waiting, paid, failed, expired) appears above the plans while an order exists.
+   A paid order reloads `me/subscription`; "Üyeliği eşitle" retries if the tier is not active yet.
+5. VIP Destekçi offers the same two buttons on its card.
+
+## Code
+- Core (tested on Windows): `IyzicoCheckout.swift` (models, URL/navigation rules, TRY formatting, errors),
+  `IyzicoCheckoutRepository.swift` (`/iyzico/mobil`, `ms_at_` bearer, refresh on 401, no cookies or
+  redirects), `IyzicoCheckoutController.swift` (state machine, serialized requests, account isolation,
+  same client key on retry), `PremiumOffer.swift` (pairs website plans with StoreKit products).
+- App: `IyzicoCheckoutModel`, `IyzicoCheckoutViews.swift` (form, payment page, result, order card),
+  `PremiumCheckoutPanel` / `PremiumAppStoreButtonLabel` in `PremiumDesign.swift`, VIP card card-button.
+- The server needs no change: IosApi and MobileApi share the `ms_at_` session table and `MeSubscription`.
+
+## Rules kept from Android
+- Only `cpp.iyzipay.com/?token=…` or `api.iyzipay.com/checkoutform…` may open; anything else is rejected.
+- WebView: HTTPS only; on ekitapligim.com only `/iyzico/donus` loads and `/iyzico/mobil-sonuc` closes the page.
+- A page that does not render in 45 s, an HTTP error or a crashed web process shows "Ödeme sayfası yüklenemedi".
+- A paid order whose plan is no longer active is hidden (fixed on Android the same day).
+- Membership is never granted by the app; only the server's verified order status counts.
+
+## Validation
+
+- The production guest catalog returned all six expected TRY amounts. The reviewer login returned HTTP 403.
+- The iyzico controller keeps a newly paid order visible while membership propagates and retries the same hosted page without creating a new order. Account changes discard payment state and bearer refresh uses the rejected token.
+- Codemagic gates the 1.1.5 TestFlight archive on Core tests, native StoreKit tests, Premium layout checks, and opening the VIP invoice form from the paired payment buttons. The signed IPA is verified before TestFlight upload.
+- In TestFlight, use an Apple sandbox account to verify subscription purchase and restore. With an iyzico sandbox merchant profile, verify successful and rejected 3‑D Secure, closing the hosted form, resuming an open order, and membership activation. Compare the verified status with the signed-in account's membership and confirm that an unresolved payment blocks starting a second one.
+
+## Android design refresh (2026-12-06)
+
+The selected plan is the dark scenic card (gold radio, daily download badge, two benefits). The payment
+methods sit right under it with no separate summary box: gold card button with a shield note, outlined
+App Store button with an info note, then the outlined "Satın almaları geri yükle" pill. The restore row in
+the actions list only appears when no plan can be shown.

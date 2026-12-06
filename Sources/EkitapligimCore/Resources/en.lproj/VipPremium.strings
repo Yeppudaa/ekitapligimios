@@ -24,3 +24,4 @@
 "vipFrame" = "VIP Premium frame";
 "premiumFrame" = "Premium frame";
 "vipAlreadyActive" = "VIP Premium is already active on your account. You do not need to pay again. You can restore your purchase.";
+"vipLoadingPrice" = "Loading the current price…";
