@@ -73,7 +73,7 @@ struct ModernParityUITestHost: View {
                 await fixtureContainer.refreshSessionData()
             }
             if screen == "vip-review" || screen == "vip-card-review" {
-                fixtureContainer.storeKit.seedVipReviewOffer(displayPrice: "₺4.999,99")
+                fixtureContainer.storeKit.seedVipReviewOffer(displayPrice: "₺6.499,99")
             }
             if screen == "catalog" { fixtureContainer.selectedTab = .catalog }
             if screen == "profile" { fixtureContainer.selectedTab = .profile }

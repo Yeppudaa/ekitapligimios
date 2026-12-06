@@ -1,5 +1,20 @@
 # App Store Metadata Draft
 
+## Premium and VIP pricing — 6 December 2026
+
+App Store Connect confirmed the following customer prices for Türkiye. The selected Apple price points are the closest available to a 30% increase.
+
+| Product | Previous price | New price | Effective date |
+| --- | ---: | ---: | --- |
+| 1 month | ₺100,00 | ₺129,99 | 7 December 2026 |
+| 3 months | ₺239,99 | ₺309,99 | 7 December 2026 |
+| 6 months | ₺400,00 | ₺519,99 | 7 December 2026 |
+| 1 year | ₺750,00 | ₺979,00 | 7 December 2026 |
+| Lifetime | ₺2.500,00 | ₺3.249,99 | 6 December 2026 |
+| VIP | ₺4.999,99 | ₺6.499,99 | 6 December 2026 |
+
+The four subscription changes apply to new subscribers in Türkiye. Existing subscribers retain their current prices. Lifetime and VIP use Türkiye as the base storefront and Apple generates equivalent prices for the other storefronts. The app reads localized App Store prices from StoreKit. [App Store Connect subscriptions](https://appstoreconnect.apple.com/apps/6789584323/distribution/subscriptions) · [In-app purchases](https://appstoreconnect.apple.com/apps/6789584323/distribution/iaps)
+
 ## TestFlight 1.1.5 — 6 December 2026
 
 Premium and VIP Supporter show App Store payment and, when the first-party catalog offers it, one-time card payment using iyzico's hosted checkout. The draft for testers covers plan selection, purchase, cancellation, recovery after closing the payment page, and restoring purchases. The device test plan and the App Review limitation for external payments are documented in [Premium checkout validation](PREMIUM_CHECKOUT_PARITY_20261206.md).
@@ -224,8 +239,9 @@ Product IDs:
 - `com.ekitapligim.app.premium.semiannual`
 - `com.ekitapligim.app.premium.yearly`
 - `com.ekitapligim.app.premium.lifetime`
+- `com.ekitapligim.app.premium.vip`
 
-Turkey target prices remain ₺100 monthly, ₺239.99 three months, ₺400 six months, ₺750 one year, and ₺2,500 lifetime. Actual prices always come from StoreKit. All four timed plans auto-renew at their own intervals until cancelled; lifetime is a single non-consumable purchase. Keep all four subscriptions in one group at service level 1. New quarterly and semiannual IDs require App Store Connect creation/approval; the existing yearly subscription is offered again. Old `three_months`, `six_months`, and `yearly_once` purchases retain their original non-renewing terms and restoration support.
+The four approved subscriptions auto-renew at their own intervals until cancelled. They are in one group at service level 1. Lifetime and VIP are one-time non-consumable purchases. Earlier `three_months`, `six_months`, and `yearly_once` purchases retain their original non-renewing terms and restoration support. [Current Türkiye price schedule](#premium-and-vip-pricing--6-december-2026)
 
 2026-10-13 update: IosApi 1.0.36 was deployed and the new product records were created and submitted in App Store Connect. Complete the [rollout and Sandbox checks](SUBSCRIPTION_RENEWAL_VALIDATION.md) before manual public release. Store approval and real transaction validation cannot be inferred from local StoreKit configuration.
 

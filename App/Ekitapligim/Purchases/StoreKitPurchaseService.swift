@@ -423,7 +423,7 @@ final class StoreKitPurchaseService: ObservableObject {
         // Re-read entitlements even when AppStore.sync() failed. StoreKit can
         // refresh its transaction cache before the sync call reports an error.
         do {
-            if let restored = try await synchronizeCurrentEntitlements(generation: generation) {
+            if let restored = try await synchronizeCurrentEntitlements(generation: generation, recoverPermanentPurchases: true) {
                 try requireCurrentAccount(generation)
                 await completeRestore(restored)
                 return
@@ -493,17 +493,21 @@ final class StoreKitPurchaseService: ObservableObject {
         if generation == accountGeneration { scheduleVerificationRetry() }
     }
 
-    private func synchronizeCurrentEntitlements(generation: UUID) async throws -> PremiumEntitlement? {
+    private func synchronizeCurrentEntitlements(
+        generation: UUID, recoverPermanentPurchases: Bool = false
+    ) async throws -> PremiumEntitlement? {
         var best: PremiumEntitlement?
         var lastFailure: Error?
+        var checkedProductIDs: Set<String> = []
 
-        for await result in Transaction.currentEntitlements {
+        func verifyEntitlement(_ result: VerificationResult<Transaction>) async throws {
             do {
                 try requireCurrentAccount(generation)
                 let transaction = try checkVerified(result)
+                checkedProductIDs.insert(transaction.productID)
                 guard Self.recognizedProductIDs.contains(transaction.productID),
                       transaction.revocationDate == nil,
-                      !transaction.isUpgraded else { continue }
+                      !transaction.isUpgraded else { return }
 
                 let response = try await verifyWithServer(result, transaction: transaction, generation: generation)
                 let serverExpiration: Date?
@@ -513,7 +517,7 @@ final class StoreKitPurchaseService: ObservableObject {
                     await transaction.finish()
                     try requireCurrentAccount(generation)
                     if pendingPurchaseProductID == transaction.productID { pendingPurchaseProductID = nil }
-                    continue
+                    return
                 }
                 let candidate = await entitlementSnapshot(for: transaction, serverExpiration: serverExpiration)
                 try requireCurrentAccount(generation)
@@ -532,6 +536,17 @@ final class StoreKitPurchaseService: ObservableObject {
                 if lastFailure == nil || PurchaseVerificationPolicy.isLinkedAccountError(error) {
                     lastFailure = error
                 }
+            }
+        }
+        for await result in Transaction.currentEntitlements {
+            try await verifyEntitlement(result)
+        }
+        if recoverPermanentPurchases {
+            // Right after AppStore.sync(), the current-entitlements snapshot can lag behind the
+            // transaction history. A permanent purchase still needs local and server verification.
+            for id in [PremiumProductCatalog.lifetimeID, Self.vipProductID] where !checkedProductIDs.contains(id) {
+                try requireCurrentAccount(generation)
+                if let latest = await Transaction.latest(for: id) { try await verifyEntitlement(latest) }
             }
         }
         try requireCurrentAccount(generation)

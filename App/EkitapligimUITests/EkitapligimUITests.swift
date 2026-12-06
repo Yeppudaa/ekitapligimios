@@ -119,7 +119,7 @@ final class EkitapligimUITests: XCTestCase {
         XCTAssertTrue(buy.waitForExistence(timeout: 10))
         XCTAssertTrue(buy.isHittable)
         XCTAssertTrue(buy.isEnabled)
-        XCTAssertTrue(app.staticTexts["₺4.999,99"].exists)
+        XCTAssertTrue(app.staticTexts["₺6.499,99"].exists)
         keepScreenshot(named: "VIP-Premium-App-Review")
     }
 

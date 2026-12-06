@@ -365,15 +365,19 @@ final class PremiumPurchaseTests: XCTestCase {
     }
 
     func testLifetimePurchaseRestoresIntoNewServiceWithoutExpiration() async {
-        let service = StoreKitPurchaseService(purchaseRepository: SuccessfulPurchaseVerifier(), accountName: "tester")
-        await service.purchase(productID: "com.ekitapligim.app.premium.lifetime")
+        let verifier = SuccessfulPurchaseVerifier()
+        let service = StoreKitPurchaseService(purchaseRepository: verifier, accountName: "tester")
+        await service.purchase(productID: PremiumProductCatalog.lifetimeID)
         XCTAssertTrue(service.entitlement.isActive)
         XCTAssertNil(service.entitlement.expiration)
-        let restored = StoreKitPurchaseService(purchaseRepository: SuccessfulPurchaseVerifier(), accountName: "tester")
+        let restored = StoreKitPurchaseService(purchaseRepository: verifier, accountName: "tester")
         await restored.restore()
         XCTAssertEqual(restored.state, .restored)
+        XCTAssertEqual(restored.entitlement.productID, PremiumProductCatalog.lifetimeID)
         XCTAssertNil(restored.entitlement.expiration)
         XCTAssertFalse(restored.entitlement.willAutoRenew)
+        let verifications = await verifier.verificationCount
+        XCTAssertEqual(verifications, 2)
     }
 
     func testVipPurchaseActivatesAndRestoresWithoutExpiration() async throws {

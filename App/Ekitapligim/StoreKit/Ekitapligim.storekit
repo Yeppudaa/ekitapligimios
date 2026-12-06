@@ -49,7 +49,7 @@
   ],
   "products": [
     {
-      "displayPrice": "2500.00",
+      "displayPrice": "3249.99",
       "familyShareable": false,
       "internalID": "com.ekitapligim.app.premium.lifetime",
       "localizations": [
@@ -64,7 +64,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "4999.99",
+      "displayPrice": "6499.99",
       "familyShareable": false,
       "internalID": "com.ekitapligim.app.premium.vip",
       "localizations": [
@@ -99,7 +99,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "100.00",
+          "displayPrice": "129.99",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "com.ekitapligim.app.premium.monthly",
@@ -120,7 +120,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "239.99",
+          "displayPrice": "309.99",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "com.ekitapligim.app.premium.quarterly",
@@ -141,7 +141,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "400.00",
+          "displayPrice": "519.99",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "com.ekitapligim.app.premium.semiannual",
@@ -162,7 +162,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "750.00",
+          "displayPrice": "979.00",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "com.ekitapligim.app.premium.yearly",
