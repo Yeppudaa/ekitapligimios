@@ -184,6 +184,7 @@ struct IyzicoPrimaryButton: View {
     var busy = false
     var enabled = true
     let palette: IyzicoPalette
+    var accessibilityID: String = ""
     let action: () -> Void
 
     var body: some View {
@@ -219,6 +220,8 @@ struct IyzicoPrimaryButton: View {
         }
         .buttonStyle(PremiumPressStyle())
         .disabled(!enabled || busy)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(accessibilityID)
     }
 }
 
@@ -320,7 +323,9 @@ struct IyzicoBillingFormView: View {
                 }
             }
             payBar(palette)
+                .layoutPriority(1)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("iyzico.form")
     }
 
@@ -461,12 +466,12 @@ struct IyzicoBillingFormView: View {
             IyzicoPrimaryButton(
                 title: busy ? IyzicoL10n.text("checkout.preparing") : IyzicoCheckoutPolicy.payTitle(plan.amountMinor),
                 systemImage: "lock.fill", busy: busy,
-                enabled: IyzicoCheckoutPolicy.isComplete(values), palette: palette
+                enabled: IyzicoCheckoutPolicy.isComplete(values), palette: palette,
+                accessibilityID: "iyzico.form.submit"
             ) {
                 focus = nil
                 onSubmit(values)
             }
-            .accessibilityIdentifier("iyzico.form.submit")
             if focus == nil {
                 IyzicoPaymentMarks(palette: palette)
             }

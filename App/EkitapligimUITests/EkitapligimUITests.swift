@@ -145,10 +145,10 @@ final class EkitapligimUITests: XCTestCase {
 
         let name = app.textFields["iyzico.field.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        let submit = app.buttons["iyzico.form.submit"]
-        XCTAssertTrue(submit.exists)
-        XCTAssertFalse(submit.isEnabled)
         keepScreenshot(named: "VIP-iyzico-billing-form")
+        let submit = app.descendants(matching: .any).matching(identifier: "iyzico.form.submit").firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(submit.isEnabled)
     }
 
     func testCaptureAppStoreScreenshots() throws {

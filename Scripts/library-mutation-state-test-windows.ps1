@@ -46,6 +46,7 @@ final class AppContainer {
     let downloadManager = LibraryMutationDownloadStub()
     let notificationReadSync = LibraryMutationNotificationStub()
     let storeKit = LibraryMutationStoreKitStub()
+    let iyzicoCheckout = LibraryMutationCheckoutStub()
 
     init(apiSession: URLSession? = nil, tokenStore: (any TokenStore)? = nil) {
         guard let configuration = try? AppConfig.production() else { preconditionFailure("Invalid fixture API configuration") }
@@ -62,6 +63,7 @@ final class AppContainer {
 struct LibraryMutationDownloadStub { func localFile(for id: String) -> URL? { nil } }
 struct LibraryMutationNotificationStub { func clear() {} }
 struct LibraryMutationStoreKitStub { func activateAccount(_ username: String?) {} }
+struct LibraryMutationCheckoutStub { func activate(account: String?) {} }
 '@
 
 $package = @'
