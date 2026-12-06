@@ -732,14 +732,19 @@ struct IyzicoWebView: UIViewRepresentable {
                 decisionHandler(.cancel)
             case .returned:
                 decisionHandler(.cancel)
-                guard !returned else { return }
-                returned = true
-                parent.onReturn()
+                completeReturn()
             }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                      decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if let target = navigationResponse.response.url,
+               IyzicoCheckoutPolicy.navigation(to: target, endpoint: parent.endpoint,
+                                              isMainFrame: navigationResponse.isForMainFrame) == .returned {
+                decisionHandler(.cancel)
+                completeReturn()
+                return
+            }
             if navigationResponse.isForMainFrame, let http = navigationResponse.response as? HTTPURLResponse,
                http.statusCode >= 400 {
                 decisionHandler(.cancel)
@@ -772,6 +777,12 @@ struct IyzicoWebView: UIViewRepresentable {
                 webView.load(navigationAction.request)
             }
             return nil
+        }
+
+        private func completeReturn() {
+            guard !returned else { return }
+            returned = true
+            parent.onReturn()
         }
 
         private func report(_ error: Error) {

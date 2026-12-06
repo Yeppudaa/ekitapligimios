@@ -10,6 +10,7 @@ workflows:
         - pattern: codex/premium-ios-testflight-20261206
           include: true
           source: true
+      cancel_previous_builds: true
     integrations:
       app_store_connect: Ekitapligim Codemagic
     environment:

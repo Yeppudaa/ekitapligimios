@@ -263,8 +263,13 @@ public struct IyzicoCheckoutState: Equatable, Sendable {
     }
 
     private func reconcileOpenedOrder() {
-        if let opened = state.openedOrder, opened.reference != state.order?.reference || state.order?.status != .open {
+        // An expired hosted link can be reported as checking while the browser is
+        // still completing 3-D Secure. Keep that browser open for its return.
+        let keepsPageOpen = state.order?.status == .open
+            || (state.order?.status == .checking && !state.providerPageFailed)
+        if let opened = state.openedOrder, opened.reference != state.order?.reference || !keepsPageOpen {
             state.openedOrder = nil
+            state.providerPageFailed = false
             if opened.reference == state.order?.reference { state.resultReference = opened.reference }
         }
         if let order = state.order, !order.status.awaitsResult { state.justReturned = false }

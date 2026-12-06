@@ -198,8 +198,9 @@ public enum IyzicoCheckoutPolicy {
               let host = parts.host?.lowercased() else { return false }
         let path = parts.percentEncodedPath
         if host == (sandbox ? "sandbox-cpp.iyzipay.com" : "cpp.iyzipay.com") {
-            let token = parts.queryItems?.first { $0.name == "token" }?.value ?? ""
-            return path == "/" && !token.isEmpty
+            // iyzico documents the hosted URL without a slash before the query.
+            let tokens = parts.queryItems?.filter { $0.name == "token" } ?? []
+            return (path.isEmpty || path == "/") && tokens.count == 1 && tokens.first?.value?.isEmpty == false
         }
         if host == (sandbox ? "sandbox-api.iyzipay.com" : "api.iyzipay.com") {
             return path == "/checkoutform" || path.hasPrefix("/checkoutform/")
@@ -221,7 +222,7 @@ public enum IyzicoCheckoutPolicy {
         let base = endpoint.deletingLastPathComponent().path
         let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath
         switch path {
-        case base + "/mobil-sonuc", base + "/mobil-sonuc/": return isMainFrame ? .returned : .block
+        case base + "/mobil-sonuc", base + "/mobil-sonuc/": return .returned
         case base + "/donus", base + "/donus/": return .allow
         default: return .block
         }

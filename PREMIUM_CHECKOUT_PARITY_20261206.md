@@ -28,7 +28,7 @@ the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/ap
 - The server needs no change: IosApi and MobileApi share the `ms_at_` session table and `MeSubscription`.
 
 ## Rules kept from Android
-- Only `cpp.iyzipay.com/?token=…` or `api.iyzipay.com/checkoutform…` may open; anything else is rejected.
+- The initial hosted URL accepts `cpp.iyzipay.com?token=…`, `cpp.iyzipay.com/?token=…`, or a `/checkoutform` URL from `api.iyzipay.com`. Production and sandbox use distinct hosts. Build 54 rejected the first form and displayed a connection error after invoice submission. [iyzico Checkout Form example](https://docs.iyzico.com/en/payment-methods/checkoutform/cf-implementation/cf-sample-imp.)
 - WebView: HTTPS only; on ekitapligim.com only `/iyzico/donus` loads and `/iyzico/mobil-sonuc` closes the page.
 - A page that does not render in 45 s, an HTTP error or a crashed web process shows "Ödeme sayfası yüklenemedi".
 - The result stays visible for a newly paid order while the membership syncs. Historical paid orders are shown while their plan is active.
@@ -41,6 +41,7 @@ the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/ap
 - Windows Debug and clean Release Core, source and accessibility audits, and the library, reader transfer, chat, notification and social state harnesses passed. The API route source audit matched 74 paths. The local XenForo mirror lacks `me/audio-comments`. Production returned 401 for that protected route without an account.
 - The production guest catalog returned all six expected TRY amounts. The reviewer login returned HTTP 403.
 - The iyzico controller keeps a newly paid order visible while membership propagates and retries the same hosted page without creating a new order. Account changes discard payment state and bearer refresh uses the rejected token.
+- An offline HTTP-to-controller regression covers authenticated invoice submission, opening the hosted URL, callback followed by pending status, and membership synchronization after the server reports paid. The WebView recognizes the first-party result during redirects and in embedded frames.
 - Codemagic gates the 1.1.5 TestFlight archive on Core tests, native StoreKit tests, Premium layout checks, and opening the VIP invoice form from the paired payment buttons. The signed IPA is verified before TestFlight upload.
 - In TestFlight, use an Apple sandbox account to verify subscription purchase and restore. With an iyzico sandbox merchant profile, verify successful and rejected 3‑D Secure, closing the hosted form, resuming an open order, and membership activation. Compare the verified status with the signed-in account's membership and confirm that an unresolved payment blocks starting a second one.
 

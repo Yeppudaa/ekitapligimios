@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import EkitapligimCore
 
 final class IyzicoCheckoutTests: XCTestCase {
@@ -41,12 +44,25 @@ final class IyzicoCheckoutTests: XCTestCase {
     func testAnOpenOrderWithAForeignPaymentURLIsRejected() {
         for url in ["https://evil.example/?token=abc", "http://cpp.iyzipay.com/?token=abc",
                     "https://sandbox-cpp.iyzipay.com/?token=abc", "https://cpp.iyzipay.com/pay?token=abc",
-                    "https://cpp.iyzipay.com/?token="] {
+                    "https://cpp.iyzipay.com/?token=", "https://cpp.iyzipay.com?token=abc&token=xyz"] {
             let json = catalogJSON.replacingOccurrences(of: "https://cpp.iyzipay.com/?token=abc", with: url)
             XCTAssertThrowsError(try IyzicoCheckoutRepository.parseCatalog(Data(json.utf8)), url)
         }
         XCTAssertTrue(IyzicoCheckoutPolicy.isCheckoutURL(URL(string: "https://sandbox-cpp.iyzipay.com/?token=t")!, sandbox: true))
         XCTAssertTrue(IyzicoCheckoutPolicy.isCheckoutURL(URL(string: "https://api.iyzipay.com/checkoutform/x")!, sandbox: false))
+    }
+
+    func testHostedCheckoutOrderAcceptsIyzicoURLWithoutASlashBeforeTheQuery() throws {
+        // Iyzico's documented paymentPageUrl has this form. PHP accepts it as the root path.
+        for (host, sandbox) in [("cpp.iyzipay.com", false), ("sandbox-cpp.iyzipay.com", true)] {
+            let rawURL = "https://\(host)?token=synthetic-iyzico-token&lang=tr"
+            let order = try IyzicoCheckoutRepository.parseOrder([
+                "reference": "test-order", "plan_id": 2, "status": "open", "title": "Premium",
+                "amount_minor": 24000, "checkout_url": rawURL, "sandbox": sandbox
+            ])
+            XCTAssertEqual(order.checkoutURL?.absoluteString, rawURL)
+            XCTAssertEqual(order.status, .open)
+        }
     }
 
     func testExpiredPaidOrderIsHiddenOnceItsPlanEnds() {
@@ -107,7 +123,7 @@ final class IyzicoCheckoutTests: XCTestCase {
         XCTAssertEqual(decide("about:blank", main: false), .allow)
         XCTAssertEqual(decide("https://ekitapligim.com/anything", main: false), .block)
         XCTAssertEqual(decide("https://www.ekitapligim.com/iyzico/mobil-sonuc"), .returned)
-        XCTAssertEqual(decide("https://ekitapligim.com/iyzico/mobil-sonuc", main: false), .block)
+        XCTAssertEqual(decide("https://ekitapligim.com/iyzico/mobil-sonuc", main: false), .returned)
         XCTAssertEqual(decide("https://ekitapligim.com:8443/iyzico/donus"), .block)
     }
 
@@ -134,6 +150,37 @@ final class IyzicoCheckoutTests: XCTestCase {
         XCTAssertThrowsError(try repository.makeRequest(token: "other", body: nil))
         let foreign = IyzicoCheckoutRepository(webBaseURL: URL(string: "https://evil.example/")!, tokens: FakeTokens(), refresh: { _ in })
         XCTAssertThrowsError(try foreign.makeRequest(token: nil, body: nil))
+    }
+
+    @MainActor
+    func testHostedURLFromStartOpensAndServerStatusAloneControlsMembership() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [IyzicoStartFixtureProtocol.self]
+        let endpoint = try XCTUnwrap(URL(string: "https://ekitapligim.com/"))
+        let service = IyzicoCheckoutRepository(webBaseURL: endpoint, tokens: FakeTokens(), refresh: { _ in
+            XCTFail("The checkout fixture accepts the current bearer")
+        }, session: URLSession(configuration: configuration))
+        var membershipSyncs: [Bool] = []
+        let controller = IyzicoCheckoutController(service: service) { vip in
+            membershipSyncs.append(vip)
+            return true
+        }
+        controller.activate(account: "deniz")
+        await controller.refresh(reportFailure: true)
+        controller.choose(try XCTUnwrap(controller.state.catalog?.plans.first))
+        await controller.submit(billing)
+        XCTAssertEqual(controller.state.openedOrder?.checkoutURL?.absoluteString, IyzicoStartFixtureProtocol.hostedURL)
+        XCTAssertTrue(membershipSyncs.isEmpty)
+
+        await controller.closePayment(returned: true)
+        XCTAssertNil(controller.state.openedOrder)
+        XCTAssertEqual(controller.state.resultOrder?.status, .pending)
+        XCTAssertTrue(membershipSyncs.isEmpty, "The callback cannot activate a membership")
+
+        await controller.checkOrder()
+        XCTAssertEqual(controller.state.resultOrder?.status, .paid)
+        XCTAssertEqual(controller.state.membershipSynced, true)
+        XCTAssertEqual(membershipSyncs, [true])
     }
 
     @MainActor
@@ -216,6 +263,28 @@ final class IyzicoCheckoutTests: XCTestCase {
     }
 
     @MainActor
+    func testCheckingDuringBankChallengeKeepsThePageUntilTheFinalResult() async throws {
+        let service = FakeService()
+        var membershipSyncs = 0
+        let controller = IyzicoCheckoutController(service: service) { _ in membershipSyncs += 1; return true }
+        controller.activate(account: "deniz")
+        await controller.refresh(reportFailure: true)
+        controller.choose(try XCTUnwrap(controller.state.catalog?.plans.first))
+        await controller.submit(billing)
+
+        service.set(status: "checking", activePlan: 0)
+        await controller.poll()
+        XCTAssertNotNil(controller.state.openedOrder)
+        XCTAssertEqual(membershipSyncs, 0)
+
+        service.set(status: "failed", activePlan: 0)
+        await controller.poll()
+        XCTAssertNil(controller.state.openedOrder)
+        XCTAssertEqual(controller.state.resultOrder?.status, .failed)
+        XCTAssertEqual(membershipSyncs, 0)
+    }
+
+    @MainActor
     func testStalePriceClosesTheFormAndGuestsAreSentToLogin() async {
         let service = FakeService()
         let controller = IyzicoCheckoutController(service: service) { _ in true }
@@ -276,6 +345,76 @@ private struct FakeTokens: SessionTokenManaging {
     func save(session: Session) async throws {}
     func clear() async throws {}
     func replaceSession(_ session: Session?, ifMatching expected: Session) async throws -> Bool { true }
+}
+
+private final class IyzicoStartFixtureProtocol: URLProtocol, @unchecked Sendable {
+    static let hostedURL = "https://cpp.iyzipay.com?token=synthetic-checkout&lang=tr"
+    private static let lock = NSLock()
+    private static var checks = 0
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                             headerFields: ["Content-Type": "application/json"]) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        XCTAssertEqual(url.path, "/iyzico/mobil")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer ms_at_x")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
+        var order: [String: Any]?
+        if request.httpMethod == "POST" {
+            let body = formBody()
+            let status: String
+            if body == "operation=status" {
+                status = Self.lock.withLock {
+                    Self.checks += 1
+                    return Self.checks == 1 ? "pending" : "paid"
+                }
+            } else {
+                XCTAssertTrue(body.contains("plan_id=6"))
+                XCTAssertTrue(body.contains("amount_minor=500000"))
+                XCTAssertTrue(body.contains("client_key="))
+                status = "open"
+            }
+            order = ["reference": "test-vip", "plan_id": 6, "status": status,
+                     "title": "VIP", "amount_minor": 500000, "sandbox": false]
+            if status == "open" { order?["checkout_url"] = Self.hostedURL }
+        } else {
+            Self.lock.withLock { Self.checks = 0 }
+        }
+        let paid = order?["status"] as? String == "paid"
+        let plan: [String: Any] = ["id": 6, "code": "vip_destekci", "title": "VIP", "amount_minor": 500000,
+                                    "length_unit": "", "length_amount": 0, "can_purchase": !paid, "active": paid, "ends_at": 0]
+        let payload: [String: Any] = ["plans": [plan], "checkout_ready": true, "order": order as Any? ?? NSNull()]
+        do {
+            let data = try JSONSerialization.data(withJSONObject: payload)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+
+    private func formBody() -> String {
+        if let data = request.httpBody { return String(decoding: data, as: UTF8.self) }
+        guard let stream = request.httpBodyStream else { return "" }
+        stream.open()
+        defer { stream.close() }
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 1024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { break }
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
 }
 
 @MainActor
