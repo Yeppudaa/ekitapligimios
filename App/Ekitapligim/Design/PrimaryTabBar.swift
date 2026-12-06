@@ -65,10 +65,10 @@ struct PrimaryTabBar: View {
                 isSelected ? EKitapligimPalette.tealSoft.opacity(0.65) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 12, style: .continuous)
             )
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: .infinity, minHeight: 60)
-        .contentShape(Rectangle())
         .accessibilityIdentifier(tab.accessibilityIdentifier)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

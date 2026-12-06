@@ -54,7 +54,11 @@ workflows:
           xcodebuild test -scheme Ekitapligim "${common[@]}" \
             -only-testing:EkitapligimUITests/EkitapligimUITests/testVipShowsBothPaymentMethodsAndCardOpensBillingForm \
             -resultBundlePath "$evidence/premium-ui.xcresult" 2>&1 | tee "$evidence/premium-ui.log"
-          for suite in premium-unit premium-ui; do
+          ipad=$(python3 -c 'import json, sys; runtimes = json.load(open(sys.argv[1]))["devices"]; print(next(d["udid"] for r in sorted(runtimes, reverse=True) if ".iOS-" in r for d in runtimes[r] if d["name"].startswith("iPad Pro 13-inch")))' "$evidence/simulators.json")
+          xcodebuild test -scheme Ekitapligim "${common[@]/$device/$ipad}" \
+            -only-testing:EkitapligimUITests/EkitapligimUITests/testCaptureAppStoreScreenshots \
+            -resultBundlePath "$evidence/ipad-navigation.xcresult" 2>&1 | tee "$evidence/ipad-navigation.log"
+          for suite in premium-unit premium-ui ipad-navigation; do
             xcrun xcresulttool get test-results summary --path "$evidence/$suite.xcresult" > "$evidence/$suite-summary.json"
             mkdir -p "$evidence/$suite-screenshots"
             xcrun xcresulttool export attachments --path "$evidence/$suite.xcresult" --output-path "$evidence/$suite-screenshots"
@@ -64,7 +68,7 @@ workflows:
           import sys
           from pathlib import Path
 
-          for suite, minimum in [("premium-unit", 33), ("premium-ui", 1)]:
+          for suite, minimum in [("premium-unit", 33), ("premium-ui", 1), ("ipad-navigation", 1)]:
               summary = json.loads((Path(sys.argv[1]) / f"{suite}-summary.json").read_text())
               assert summary["passedTests"] >= minimum and summary["failedTests"] == summary["skippedTests"] == 0, summary
           PY

@@ -3,7 +3,7 @@
 The product owner chose to offer both payment methods on iOS:
 
 - **Kredi kartı ile öde** — the website's iyzico Checkout Form, the same flow as Android 1.2.83.
-- **App Store ile öde** — the existing StoreKit 2 purchase, unchanged.
+- **App Store ile öde** — StoreKit 2 purchase and server-verified restoration of subscriptions and permanent purchases.
 
 App Review risk: The embedded card checkout for digital membership can block App Review in Türkiye under
 Guidelines 3.1.1 and 3.1.1(a). The owner chose to keep both buttons. Disclose both payment methods in
@@ -31,11 +31,14 @@ the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/ap
 - Only `cpp.iyzipay.com/?token=…` or `api.iyzipay.com/checkoutform…` may open; anything else is rejected.
 - WebView: HTTPS only; on ekitapligim.com only `/iyzico/donus` loads and `/iyzico/mobil-sonuc` closes the page.
 - A page that does not render in 45 s, an HTTP error or a crashed web process shows "Ödeme sayfası yüklenemedi".
-- A paid order whose plan is no longer active is hidden (fixed on Android the same day).
+- The result stays visible for a newly paid order while the membership syncs. Historical paid orders are shown while their plan is active.
 - Membership is never granted by the app; only the server's verified order status counts.
 
 ## Validation
 
+- Codemagic build 23 verified the signed Production IPA for commit `2eec884`, version 1.1.5 build 54. The Core suite passed 603 tests. The native StoreKit and layout suite passed 33 tests, and the iPhone UI test verified both VIP payment options, the invoice form, and the disabled payment action before billing details are complete. [Codemagic](https://codemagic.io/app/6a5221a644ecae83eeea61ec/build/6b156fbbdbe73ff72bf19314)
+- App Store Connect shows build 54 as Testing for Ekitapligim Internal Testers. The six current App Store payment products are approved. [TestFlight build](https://appstoreconnect.apple.com/teams/5349caa7-6ba1-477f-ba50-1f52e9446819/apps/6789584323/testflight/ios/bcaaac8e-fa44-4c33-bf73-568496468d94)
+- Windows Debug and clean Release Core, source and accessibility audits, and the library, reader transfer, chat, notification and social state harnesses passed. The API route source audit matched 74 paths. The local XenForo mirror lacks `me/audio-comments`. Production returned 401 for that protected route without an account.
 - The production guest catalog returned all six expected TRY amounts. The reviewer login returned HTTP 403.
 - The iyzico controller keeps a newly paid order visible while membership propagates and retries the same hosted page without creating a new order. Account changes discard payment state and bearer refresh uses the rejected token.
 - Codemagic gates the 1.1.5 TestFlight archive on Core tests, native StoreKit tests, Premium layout checks, and opening the VIP invoice form from the paired payment buttons. The signed IPA is verified before TestFlight upload.

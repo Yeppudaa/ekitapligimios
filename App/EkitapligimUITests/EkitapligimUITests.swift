@@ -157,18 +157,12 @@ final class EkitapligimUITests: XCTestCase {
         sleep(8)
         keepScreenshot(named: "01-home")
 
-        selectPrimaryDestination(app, titled: "Kitaplar")
-        var catalogVisible =
-            app.navigationBars["Kitaplar"].waitForExistence(timeout: 10)
-                || app.staticTexts["Kataloğu Keşfet"].waitForExistence(timeout: 10)
-        if !catalogVisible {
-            // On a busy iPad simulator the adaptive tab button can acknowledge
-            // the first synthetic tap before its navigation transaction commits.
-            selectPrimaryDestination(app, titled: "Kitaplar")
-            catalogVisible = app.navigationBars["Kitaplar"].waitForExistence(timeout: 10)
-                || app.staticTexts["Kataloğu Keşfet"].waitForExistence(timeout: 10)
-        }
-        XCTAssertTrue(catalogVisible)
+        let catalogTab = app.buttons["primary-tab-catalog"]
+        XCTAssertTrue(catalogTab.waitForExistence(timeout: 10))
+        // The left half of the tab should respond even outside the icon and text.
+        catalogTab.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        XCTAssertTrue(app.scrollViews["catalog.scroll"].waitForExistence(timeout: 15))
+        XCTAssertTrue(catalogTab.isSelected)
         sleep(4)
         keepScreenshot(named: "02-catalog")
 
