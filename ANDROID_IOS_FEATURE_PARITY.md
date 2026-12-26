@@ -1,5 +1,9 @@
 # Android To iOS Feature Parity
 
+## Android 1.2.87 (100) seasonal appearance
+
+[Winter 2027](WINTER_2027.md) covers the seasonal iOS screens, the 14-book shelf, centered cover preview, accessibility behavior, manual rollback, and validation limits. iOS retains native navigation, search, reader, download and checkout flows.
+
 ## Premium avatar frame (2026-11-03)
 
 The Android book-emblem gold frame is implemented in native SwiftUI on own profile, members and visited member profile. It uses the same geometry, 4.8-second continuous light sweep and 3.4-second sparkle timing. Premium verification follows the username. Visited membership comes from that member's existing server role. REA APK evidence, 535 passing core tests and pending native device checks are recorded in [PREMIUM_AVATAR_VALIDATION.md](PREMIUM_AVATAR_VALIDATION.md).

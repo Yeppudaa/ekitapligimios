@@ -3,6 +3,7 @@ import EkitapligimCore
 
 /// The site's original landscape artwork, with content-led height for Dynamic Type.
 struct ModernHeroView: View {
+    @Environment(\.winter) private var winter
     let artwork: String
     let eyebrow: String
     let title: String
@@ -14,6 +15,23 @@ struct ModernHeroView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        if winter, let art = Winter.backdrop(artwork) {
+            WinterCard(artwork: art, eyebrow: art == "ny_kedili" ? nil : eyebrow,
+                       title: title, subtitle: subtitle, minHeight: minHeight) {
+                if let actionTitle, let action {
+                    Button(action: action) {
+                        WinterPill(text: actionTitle, arrow: true,
+                                   style: art == "ny_kedili" ? .outline : .red, compact: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } else {
+            classicHero
+        }
+    }
+
+    private var classicHero: some View {
         HStack {
             VStack(alignment: .leading, spacing: 12) {
                 Text(eyebrow.uppercased(with: Locale(identifier: "tr_TR")))
@@ -79,6 +97,7 @@ struct ModernHeroView: View {
 }
 
 struct ModernSectionHeading: View {
+    @Environment(\.winter) private var winter
     let title: String
     var subtitle: String? = nil
     var actionTitle: String? = nil
@@ -94,9 +113,18 @@ struct ModernSectionHeading: View {
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(.title2, design: .serif, weight: .bold))
-                .foregroundStyle(Color(hex: 0x143E49))
-            if let subtitle { Text(subtitle).font(.caption).foregroundStyle(EKitapligimPalette.muted) }
+            if winter {
+                HStack(spacing: 6) {
+                    Text(title).font(Winter.title(19)).tracking(-0.7).foregroundStyle(Winter.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Image(systemName: "sparkles").font(.caption).foregroundStyle(Color(hex: 0xB77719))
+                        .accessibilityHidden(true)
+                }
+            } else {
+                Text(title).font(.system(.title2, design: .serif, weight: .bold))
+                    .foregroundStyle(Color(hex: 0x143E49))
+            }
+            if let subtitle, !winter || !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(EKitapligimPalette.muted) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -104,9 +132,10 @@ struct ModernSectionHeading: View {
     @ViewBuilder private var actionButton: some View {
         if let actionTitle, let action {
             Button(action: action) {
-                Label(actionTitle, systemImage: "arrow.right").font(.caption.weight(.semibold))
+                Label(actionTitle, systemImage: "arrow.right")
+                    .font(winter ? Winter.sans(11, bold: true) : .caption.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(EKitapligimPalette.tealDark).padding(.vertical, 10)
+                    .foregroundStyle(winter ? Winter.ink : EKitapligimPalette.tealDark).padding(.vertical, 10)
             }
             .buttonStyle(.plain).frame(minHeight: 44)
         }

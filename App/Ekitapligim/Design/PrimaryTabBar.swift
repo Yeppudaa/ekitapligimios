@@ -4,6 +4,7 @@ import EkitapligimCore
 /// Six equally sized destinations spanning the available safe-area width.
 @MainActor
 struct PrimaryTabBar: View {
+    @Environment(\.winter) private var winter
     @Binding var selection: AppTab
     var profileBadgeCount: Int = 0
 
@@ -20,10 +21,10 @@ struct PrimaryTabBar: View {
         .frame(height: 60)
         .background {
             Rectangle()
-                .fill(Color(red: 251 / 255, green: 254 / 255, blue: 254 / 255))
+                .fill(winter ? Winter.navy : Color(red: 251 / 255, green: 254 / 255, blue: 254 / 255))
                 .overlay(alignment: .top) {
                     Rectangle()
-                        .fill(Color(red: 226 / 255, green: 232 / 255, blue: 234 / 255))
+                        .fill(winter ? Winter.edge : Color(red: 226 / 255, green: 232 / 255, blue: 234 / 255))
                         .frame(height: 1)
                 }
                 .ignoresSafeArea(.container, edges: .bottom)
@@ -32,6 +33,8 @@ struct PrimaryTabBar: View {
 
     private func tabButton(_ tab: AppTab) -> some View {
         let isSelected = selection == tab
+        let textColor = winter ? (isSelected ? Winter.gold : Winter.mist)
+                               : (isSelected ? EKitapligimPalette.teal : EKitapligimPalette.muted)
         let accessibilityTitle = tab == .profile && profileBadgeCount > 0
             ? "\(tab.title), \(L10n.unreadCountAccessibility(profileBadgeCount))"
             : tab.title
@@ -54,18 +57,27 @@ struct PrimaryTabBar: View {
                     }
                 }
                 Text(tab.title)
-                    .font(.system(size: 10, weight: isSelected ? .bold : .medium))
+                    .font(winter ? .custom("EKWinterSans750", fixedSize: 10) : .system(size: 10, weight: isSelected ? .bold : .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? EKitapligimPalette.teal : EKitapligimPalette.muted)
+            .foregroundStyle(textColor)
             .frame(maxWidth: .infinity, minHeight: 52)
             .padding(.horizontal, 4)
             .background(
-                isSelected ? EKitapligimPalette.tealSoft.opacity(0.65) : Color.clear,
+                isSelected && !winter ? EKitapligimPalette.tealSoft.opacity(0.65) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 12, style: .continuous)
             )
             .frame(maxWidth: .infinity, minHeight: 60)
+            .background {
+                if winter {
+                    Rectangle().fill(.white.opacity(isSelected ? 0.055 : 0))
+                        .overlay(alignment: .top) {
+                            if isSelected { Rectangle().fill(Winter.gold).frame(height: 3) }
+                        }
+                        .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.10)).frame(width: 0.75) }
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

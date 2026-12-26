@@ -26,6 +26,8 @@ struct BookDetailView: View {
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.winter) private var winter
+    @Environment(\.winterMenu) private var winterMenu
     let bookID: Int
 
     @StateObject private var loading = BookDetailLoadingModel()
@@ -100,7 +102,7 @@ struct BookDetailView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 LinearGradient(
-                    colors: [Color(hex: 0xFFFCF4), Color(hex: 0xFBF7EF), Color(hex: 0xF8FBFA), .white],
+                    colors: winter ? [Winter.paper, Winter.paper] : [Color(hex: 0xFFFCF4), Color(hex: 0xFBF7EF), Color(hex: 0xF8FBFA), .white],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -115,8 +117,10 @@ struct BookDetailView: View {
                     .accessibilityIdentifier("keyboard-dismiss")
             }
         }
+        .toolbarColorScheme(winter ? .dark : nil, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            androidBookTopBar
+            if winter { winterTopBar }
+            else { androidBookTopBar }
         }
         .task(id: bookID) { await load() }
         .onDisappear {
@@ -185,18 +189,33 @@ struct BookDetailView: View {
     private func detailContent(_ book: BookDTO) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                heroSection(book)
-                actionsSection(book)
-                statusBanners
-                AIBookEntry(model: container.assistantModel, book: book)
-                infoCard(book)
-                synopsisCard(book)
+                if winter {
+                    WinterBookHero(book: book, width: heroCardWidth, source: readerOpeningSource, paused: showingReader) {
+                        primaryActions(book)
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { heroCardWidth = $0 }
+                    statusBanners
+                    synopsisCard(book)
+                    if isSignedIn, let item = libraryItem, item.progressPercent > 0 || item.lastReadPage > 1 {
+                        WinterResumeButton(item: item, read: openReader)
+                    }
+                    WinterBookFacts(book: book)
+                    AIBookEntry(model: container.assistantModel, book: book)
+                } else {
+                    heroSection(book)
+                    actionsSection(book)
+                    statusBanners
+                    AIBookEntry(model: container.assistantModel, book: book)
+                    infoCard(book)
+                    synopsisCard(book)
+                }
                 reportSection
                 similarSection
                 commentsCard
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            .padding(.horizontal, winter ? 10 : 18)
+            .padding(.vertical, winter ? 14 : 12)
+            .padding(.bottom, winter ? ShellLayout.floatingLauncherClearance : 0)
         }
         .accessibilityIdentifier("book-detail-scroll")
         .scrollDismissesKeyboard(.interactively)
@@ -309,45 +328,57 @@ struct BookDetailView: View {
     private func actionsSection(_ book: BookDTO) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                if isSignedIn {
-                    Button(action: openReader) {
-                        readButtonLabel
-                    }
-                    .accessibilityIdentifier("book.openReader")
-                    .buttonStyle(.plain)
-                } else {
-                    Button { showingReaderLoginAlert = true } label: {
-                        readButtonLabel
-                    }
-                    .accessibilityLabel(L10n.bookDetailRead)
-                    .buttonStyle(.plain)
-                }
-
-                Button {
-                    guard isSignedIn else {
-                        showingReaderLoginAlert = true
-                        return
-                    }
-                    Task { await download(book) }
-                } label: {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 24, weight: .bold))
-                        .accessibilityLabel(L10n.bookDetailOfflineDownload)
-                        .foregroundStyle(access?.canDownload == true ? Color(hex: 0x087A80) : Color(hex: 0x20363D))
-                        .frame(width: 56, height: 56)
-                        .background(
-                            LinearGradient(colors: [.white, Color(hex: 0xFFFBF4)], startPoint: .top, endPoint: .bottom),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        )
-                        .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color(hex: 0xE7D8C5)) }
-                }
-                .accessibilityLabel(L10n.bookDetailOfflineDownload)
-                .disabled(isPreparingDownload)
+                primaryActions(book)
             }
 
             shelfButton
             favoriteButton
         }
+    }
+
+    @ViewBuilder private func primaryActions(_ book: BookDTO) -> some View {
+        if isSignedIn {
+            Button(action: openReader) {
+                readButtonLabel
+            }
+            .accessibilityIdentifier("book.openReader")
+            .buttonStyle(.plain)
+        } else {
+            Button { showingReaderLoginAlert = true } label: {
+                readButtonLabel
+            }
+            .accessibilityLabel(L10n.bookDetailRead)
+            .buttonStyle(.plain)
+        }
+
+        Button {
+            guard isSignedIn else {
+                showingReaderLoginAlert = true
+                return
+            }
+            Task { await download(book) }
+        } label: {
+            if winter {
+                let downloaded = libraryItem?.isDownloaded == true
+                let icon = downloaded ? "checkmark.circle.fill" : (access?.canDownload == true ? "arrow.down.to.line" : "lock.fill")
+                WinterPill(text: WinterL10n.text(downloaded ? "downloaded" : "download"),
+                           icon: icon, style: .outline, compact: compactWinterButtons)
+                    .opacity(isPreparingDownload ? 0.65 : 1)
+            } else {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 24, weight: .bold))
+                    .accessibilityLabel(L10n.bookDetailOfflineDownload)
+                    .foregroundStyle(access?.canDownload == true ? Color(hex: 0x087A80) : Color(hex: 0x20363D))
+                    .frame(width: 56, height: 56)
+                    .background(
+                        LinearGradient(colors: [.white, Color(hex: 0xFFFBF4)], startPoint: .top, endPoint: .bottom),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                    .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color(hex: 0xE7D8C5)) }
+            }
+        }
+        .accessibilityLabel(L10n.bookDetailOfflineDownload)
+        .disabled(isPreparingDownload)
     }
 
     private func openReader() {
@@ -366,7 +397,17 @@ struct BookDetailView: View {
         withTransaction(transaction) { showingReader = false }
     }
 
-    private var readButtonLabel: some View {
+    private var compactWinterButtons: Bool { heroCardWidth < 345 || (720..<950).contains(heroCardWidth) }
+
+    @ViewBuilder private var readButtonLabel: some View {
+        if winter {
+            WinterPill(text: L10n.bookDetailRead, icon: "play.fill", compact: compactWinterButtons)
+        } else {
+            classicReadButton
+        }
+    }
+
+    private var classicReadButton: some View {
         Label(access?.canReadOnline == true ? L10n.bookDetailRead : L10n.bookDetailCheckReading, systemImage: "book.fill")
             .font(.system(.subheadline, design: .serif).weight(.bold))
             .foregroundStyle(.white)
@@ -390,33 +431,42 @@ struct BookDetailView: View {
             }
     }
 
+    private var classicShelfLabel: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "books.vertical.fill")
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(Color(hex: 0xA66A20))
+                .frame(width: 46, height: 46)
+                .background(Color(hex: 0xF8ECD7), in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(L10n.libraryShelfAdd)
+                    .font(.headline.weight(.semibold)).foregroundStyle(Color(hex: 0x163E43))
+                Text(isUpdatingShelf ? LibraryDetailL10n.text("updating") : shelfDescription)
+                    .font(.caption).foregroundStyle(Color(hex: 0x6E7167))
+            }.fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if isUpdatingShelf { ProgressView().tint(Color(hex: 0xA66A20)).accessibilityHidden(true) }
+            else { Image(systemName: "chevron.down").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: 0xA66A20)).accessibilityHidden(true) }
+        }
+        .padding(15).frame(maxWidth: .infinity, minHeight: 78)
+        .background(LinearGradient(colors: [.white, Color(hex: 0xFFFAEF)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 19).stroke(Color(hex: 0xEAD8B8), lineWidth: 1) }
+        .shadow(color: Color(hex: 0x9B742A).opacity(0.07), radius: 10, x: 0, y: 4)
+    }
+
     private var shelfButton: some View {
         Button {
             guard isSignedIn else { showingLibraryLoginAlert = true; return }
             showingShelfPicker = true
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "books.vertical.fill")
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xA66A20))
-                    .frame(width: 46, height: 46)
-                    .background(Color(hex: 0xF8ECD7), in: RoundedRectangle(cornerRadius: 14))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(L10n.libraryShelfAdd)
-                        .font(.headline.weight(.semibold)).foregroundStyle(Color(hex: 0x163E43))
-                    Text(isUpdatingShelf ? LibraryDetailL10n.text("updating") : shelfDescription)
-                        .font(.caption).foregroundStyle(Color(hex: 0x6E7167))
-                }.fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if isUpdatingShelf { ProgressView().tint(Color(hex: 0xA66A20)).accessibilityHidden(true) }
-                else { Image(systemName: "chevron.down").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: 0xA66A20)).accessibilityHidden(true) }
+            if winter {
+                winterToolbarIcon(currentShelfState.isEmpty ? "bookmark" : "bookmark.fill", highlighted: !currentShelfState.isEmpty)
+                    .opacity(isUpdatingShelf ? 0.6 : 1)
+            } else {
+                classicShelfLabel
             }
-            .padding(15).frame(maxWidth: .infinity, minHeight: 78)
-            .background(LinearGradient(colors: [.white, Color(hex: 0xFFFAEF)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 19).stroke(Color(hex: 0xEAD8B8), lineWidth: 1) }
-            .shadow(color: Color(hex: 0x9B742A).opacity(0.07), radius: 10, x: 0, y: 4)
         }
         .buttonStyle(.plain).disabled(isUpdatingShelf)
         .accessibilityLabel(L10n.libraryShelfAdd).accessibilityValue(shelfDescription)
@@ -432,23 +482,32 @@ struct BookDetailView: View {
         }
     }
 
+    private var classicFavoriteLabel: some View {
+        HStack(spacing: 10) {
+            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                .font(.system(size: 19, weight: .semibold)).accessibilityHidden(true)
+            Text(isFavorite ? LibraryDetailL10n.text("favoriteAdded") : L10n.bookDetailAddToFavorites)
+                .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if isFavorite { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
+        }
+        .foregroundStyle(isFavorite ? Color(hex: 0x865314) : Color(hex: 0x36545A))
+        .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity, minHeight: 50)
+        .background(isFavorite ? Color(hex: 0xFBF1DE) : .white.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).stroke(isFavorite ? Color(hex: 0xE5C790) : Color(hex: 0xE1E8E4)) }
+    }
+
     private var favoriteButton: some View {
         Button {
             guard isSignedIn else { showingLibraryLoginAlert = true; return }
             Task { await toggleFavorite() }
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: isFavorite ? "heart.fill" : "heart")
-                    .font(.system(size: 19, weight: .semibold)).accessibilityHidden(true)
-                Text(isFavorite ? LibraryDetailL10n.text("favoriteAdded") : L10n.bookDetailAddToFavorites)
-                    .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if isFavorite { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
+            if winter {
+                winterToolbarIcon(isFavorite ? "heart.fill" : "heart", highlighted: isFavorite)
+                    .opacity(isUpdatingShelf ? 0.6 : 1)
+            } else {
+                classicFavoriteLabel
             }
-            .foregroundStyle(isFavorite ? Color(hex: 0x865314) : Color(hex: 0x36545A))
-            .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity, minHeight: 50)
-            .background(isFavorite ? Color(hex: 0xFBF1DE) : .white.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).stroke(isFavorite ? Color(hex: 0xE5C790) : Color(hex: 0xE1E8E4)) }
         }
         .buttonStyle(.plain).disabled(isUpdatingShelf)
         .accessibilityLabel(isFavorite ? LibraryDetailL10n.text("removeFavorite") : L10n.bookDetailAddToFavorites)
@@ -563,22 +622,31 @@ struct BookDetailView: View {
         }()
 
         return VStack(alignment: .leading, spacing: 14) {
-            sectionHeading(L10n.bookDetailSynopsisSectionTitle)
-            HStack(spacing: 10) {
-                Image(systemName: "books.vertical.fill")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(7)
-                    .background(Color(hex: 0x244C73), in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.bookDetailSynopsisTitle)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Color(hex: 0x1F2937))
-                    Text(L10n.bookDetailSynopsisSubtitle)
-                        .font(.caption2)
-                        .foregroundStyle(Color(hex: 0x8A6E52))
+            if winter {
+                Label {
+                    Text(L10n.bookDetailSynopsisTitle).font(Winter.title(21)).foregroundStyle(Winter.ink)
+                } icon: {
+                    Image(systemName: "sparkles").foregroundStyle(Color(hex: 0xB77719))
                 }
-                Spacer(minLength: 0)
+                .accessibilityAddTraits(.isHeader)
+            } else {
+                sectionHeading(L10n.bookDetailSynopsisSectionTitle)
+                HStack(spacing: 10) {
+                    Image(systemName: "books.vertical.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(7)
+                        .background(Color(hex: 0x244C73), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.bookDetailSynopsisTitle)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Color(hex: 0x1F2937))
+                        Text(L10n.bookDetailSynopsisSubtitle)
+                            .font(.caption2)
+                            .foregroundStyle(Color(hex: 0x8A6E52))
+                    }
+                    Spacer(minLength: 0)
+                }
             }
             if visible.isEmpty {
                 Text(L10n.bookDetailMissingDescription)
@@ -589,20 +657,23 @@ struct BookDetailView: View {
                     .padding(.vertical, 8)
             } else {
                 HStack(alignment: .top, spacing: 14) {
-                    RoundedRectangle(cornerRadius: 999, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: 0xE18A1A), Color(hex: 0x244C73)],
-                                startPoint: .top,
-                                endPoint: .bottom
+                    if !winter {
+                        RoundedRectangle(cornerRadius: 999, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: 0xE18A1A), Color(hex: 0x244C73)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
                             )
-                        )
-                        .frame(width: 3)
-                        .frame(minHeight: 92)
+                            .frame(width: 3)
+                            .frame(minHeight: 92)
+                    }
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(Array(visible.enumerated()), id: \.offset) { _, paragraph in
                             Text(paragraph)
-                                .font(.body)
+                                .font(winter ? Winter.sans(14) : .body)
+                                .lineSpacing(winter ? 6 : 0)
                                 .foregroundStyle(Color(hex: 0x374151))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -623,6 +694,7 @@ struct BookDetailView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
+                    .frame(minHeight: winter ? 44 : nil)
                     .background(Color(hex: 0x0B3D45), in: Capsule())
                     .overlay {
                         Capsule().stroke(Color(hex: 0x174F58), lineWidth: 1)
@@ -634,13 +706,19 @@ struct BookDetailView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [Color(hex: 0xFFFCF6), Color(hex: 0xF8F3EC)], startPoint: .top, endPoint: .bottom),
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color(hex: 0xEFE3D4), lineWidth: 1)
+        .background {
+            if winter {
+                RoundedRectangle(cornerRadius: 18).fill(.white)
+                    .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Winter.edge.opacity(0.65)) }
+                    .overlay(alignment: .leading) {
+                        LinearGradient(colors: [Winter.red, Winter.gold], startPoint: .top, endPoint: .bottom)
+                            .frame(width: 2).padding(.vertical, 19)
+                    }
+            } else {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(hex: 0xFFFCF6), Color(hex: 0xF8F3EC)], startPoint: .top, endPoint: .bottom))
+                    .overlay { RoundedRectangle(cornerRadius: 12).stroke(Color(hex: 0xEFE3D4), lineWidth: 1) }
+            }
         }
     }
 
@@ -1075,6 +1153,38 @@ struct BookDetailView: View {
         return book.title
     }
 
+    private var winterTopBar: some View {
+        WinterBar {
+            Button { dismiss() } label: { winterToolbarIcon("arrow.backward", highlighted: true) }
+                .buttonStyle(.plain).accessibilityLabel(L10n.commonBack)
+                .accessibilityIdentifier("book.detail.back")
+            if book != nil && winterMenu != nil && heroCardWidth < 340 {
+                WinterEmblem()
+            } else {
+                WinterLogo().frame(maxWidth: 155)
+            }
+            Spacer(minLength: 0)
+            if let book {
+                shelfButton
+                favoriteButton
+                shareButton(book)
+            }
+            if let winterMenu {
+                Button(action: winterMenu) {
+                    EKitapligimMenuButtonFace(hasUnread: container.totalUnread > 0)
+                }
+                .buttonStyle(.plain).accessibilityLabel(L10n.menuTitle)
+                .accessibilityIdentifier("book.detail.menu")
+            }
+        }
+    }
+
+    private func winterToolbarIcon(_ systemName: String, highlighted: Bool = false) -> some View {
+        Image(systemName: systemName).font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(highlighted ? Winter.gold : Winter.cream)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+
     private var androidBookTopBar: some View {
         HStack(spacing: 12) {
             Button { dismiss() } label: {
@@ -1094,14 +1204,7 @@ struct BookDetailView: View {
 
             Group {
                 if let book {
-                    ShareLink(
-                        item: BookShareFormatting.body(title: book.title, author: book.author, pdfURL: "", bookID: book.id),
-                        subject: Text(book.title)
-                    ) {
-                        androidRoundToolbarIcon("square.and.arrow.up")
-                    }
-                    .accessibilityLabel(L10n.commonShare)
-                    .accessibilityIdentifier("book.detail.share")
+                    shareButton(book)
                 } else {
                     androidRoundToolbarIcon("square.and.arrow.up")
                         .opacity(0.35)
@@ -1121,6 +1224,18 @@ struct BookDetailView: View {
                         .frame(height: 1)
                 }
         }
+    }
+
+    private func shareButton(_ book: BookDTO) -> some View {
+        ShareLink(
+            item: BookShareFormatting.body(title: book.title, author: book.author, pdfURL: "", bookID: book.id),
+            subject: Text(book.title)
+        ) {
+            if winter { winterToolbarIcon("square.and.arrow.up") }
+            else { androidRoundToolbarIcon("square.and.arrow.up") }
+        }
+        .accessibilityLabel(L10n.commonShare)
+        .accessibilityIdentifier("book.detail.share")
     }
 
     private func androidRoundToolbarIcon(_ systemName: String) -> some View {

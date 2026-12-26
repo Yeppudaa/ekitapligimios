@@ -49,6 +49,15 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>EKAppearanceIcon</key>
+	<string>$(ASSETCATALOG_COMPILER_APPICON_NAME)</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>ny_lora_italic_550.ttf</string>
+		<string>ny_lora_normal_600.ttf</string>
+		<string>ny_manrope_normal_500.ttf</string>
+		<string>ny_manrope_normal_750.ttf</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

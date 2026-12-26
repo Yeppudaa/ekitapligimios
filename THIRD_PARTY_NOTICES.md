@@ -1,5 +1,9 @@
 # Third-Party Notices
 
+## Winter 2027 fonts
+
+Lora and Manrope are distributed under the SIL Open Font License 1.1. The two static Manrope instances have distinct internal font names, `EKWinterSans500` and `EKWinterSans750`, to avoid duplicate registrations on iOS. The app includes the copyright and license texts for [Lora](App/Ekitapligim/Design/Winter/Fonts/lora-LICENSE.txt) and [Manrope](App/Ekitapligim/Design/Winter/Fonts/manrope-LICENSE.txt).
+
 ## Google Sign-In for iOS
 
 Version: 9.2.0

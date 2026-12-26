@@ -5,6 +5,7 @@ import EkitapligimCore
 struct ModernSideMenu: View {
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.winter) private var winter
     @State private var assistantAvailable = true
     let onSelect: (AppRoute) -> Void
     let onClose: () -> Void
@@ -46,7 +47,7 @@ struct ModernSideMenu: View {
                 .accessibilityIdentifier("modern-menu-scroll")
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-            .background(Color(hex: 0xFAFCF7))
+            .background(winter ? Winter.paper : Color(hex: 0xFAFCF7))
         }
         .onReceive(container.assistantModel.$bootstrap) { assistantAvailable = $0?.enabled ?? true }
         .accessibilityAddTraits(.isModal)
@@ -55,22 +56,12 @@ struct ModernSideMenu: View {
     private func header(compact: Bool, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 17) {
             HStack(spacing: 10) {
-                if !dynamicTypeSize.isAccessibilitySize {
-                    Image("menu_logo").resizable().scaledToFit().padding(5)
-                    .frame(width: compact ? 38 : 48, height: compact ? 38 : 48)
-                    .background(Color(hex: 0x082D34), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay { RoundedRectangle(cornerRadius: 14).stroke(gold.opacity(0.65)) }
-                    .accessibilityHidden(true)
+                if winter {
+                    WinterLogo().frame(maxWidth: compact ? 138 : 165)
+                    Spacer(minLength: 0)
+                } else {
+                    classicBrand(compact: compact)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.menuBrandTitle).font(.headline).foregroundStyle(.white)
-                    if !compact {
-                        Text(ShellRefreshL10n.text("menuEyebrow")).font(.caption2.weight(.medium))
-                            .tracking(0.7).foregroundStyle(Color(hex: 0xC3D9D2))
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: onClose) {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 48, height: 48)
@@ -80,26 +71,55 @@ struct ModernSideMenu: View {
                 .accessibilityIdentifier("modern-menu-close")
             }
             if !compact {
-                Text(ShellRefreshL10n.text("menuHeadline"))
-                    .font(.system(.title, design: .serif, weight: .bold))
+                Text(winter ? WinterL10n.text("lead") + "\n" + WinterL10n.text("emphasis") : ShellRefreshL10n.text("menuHeadline"))
+                    .font(winter ? Winter.title(25) : .system(.title, design: .serif, weight: .bold))
                     .foregroundStyle(Color(hex: 0xFFF9EB)).fixedSize(horizontal: false, vertical: true)
-                Label(ShellRefreshL10n.text("menuTagline"), systemImage: "sparkles")
+                Label(winter ? WinterL10n.text("tagline") : ShellRefreshL10n.text("menuTagline"), systemImage: "sparkles")
                     .font(.caption.weight(.semibold)).foregroundStyle(gold)
             }
         }
         .padding(17)
         .frame(width: width, alignment: .leading)
         .background {
-            GeometryReader { geometry in
-                Image("catalog_scenic_reading").resizable().scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height).clipped()
-                    .overlay(LinearGradient(colors: [Color(hex: 0x103C41).opacity(0.98), Color(hex: 0x154C50).opacity(0.86), Color(hex: 0x154C50).opacity(0.45)], startPoint: .leading, endPoint: .trailing))
-                    .accessibilityHidden(true)
+            if winter {
+                WinterArtwork(name: "ny_bogaz", focus: 1)
+                    .overlay(LinearGradient(colors: [Winter.navy, Winter.navy.opacity(0.8), Winter.navy.opacity(0.12)],
+                                            startPoint: .leading, endPoint: .trailing))
+            } else {
+                classicBackdrop
             }
         }
         .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("modern-menu-header")
+    }
+
+    @ViewBuilder private func classicBrand(compact: Bool) -> some View {
+        if !dynamicTypeSize.isAccessibilitySize {
+            Image("menu_logo").resizable().scaledToFit().padding(5)
+                .frame(width: compact ? 38 : 48, height: compact ? 38 : 48)
+                .background(Color(hex: 0x082D34), in: RoundedRectangle(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).stroke(gold.opacity(0.65)) }
+                .accessibilityHidden(true)
+        }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.menuBrandTitle).font(.headline).foregroundStyle(.white)
+            if !compact {
+                Text(ShellRefreshL10n.text("menuEyebrow")).font(.caption2.weight(.medium))
+                    .tracking(0.7).foregroundStyle(Color(hex: 0xC3D9D2))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var classicBackdrop: some View {
+        GeometryReader { geometry in
+            Image("catalog_scenic_reading").resizable().scaledToFill()
+                .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                .overlay(LinearGradient(colors: [Color(hex: 0x103C41).opacity(0.98), Color(hex: 0x154C50).opacity(0.86), Color(hex: 0x154C50).opacity(0.45)], startPoint: .leading, endPoint: .trailing))
+                .accessibilityHidden(true)
+        }
     }
 
     private func section(_ title: String, items: [ModernMenuItem]) -> some View {
@@ -114,15 +134,16 @@ struct ModernSideMenu: View {
 
     private func row(_ item: ModernMenuItem) -> some View {
         let selected = ShellMenuSelection.matches(item: item.route, current: currentRoute)
+        let highlighted = winter && selected
         return Button { onSelect(item.route) } label: {
             HStack(alignment: .center, spacing: 11) {
-                Image(systemName: item.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(selected ? .white : item.tint)
+                Image(systemName: item.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(highlighted ? Winter.gold : (selected ? .white : item.tint))
                     .frame(width: 40, height: 40)
-                    .background(selected ? item.tint : item.tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 13))
+                    .background(highlighted ? .white.opacity(0.14) : (selected ? item.tint : item.tint.opacity(0.10)), in: RoundedRectangle(cornerRadius: 13))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
-                    Text(item.subtitle).font(.caption).foregroundStyle(muted)
+                    Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(highlighted ? .white : ink)
+                    Text(item.subtitle).font(.caption).foregroundStyle(highlighted ? Winter.mist : muted)
                     if dynamicTypeSize.isAccessibilitySize, let badge = ShellMenuSelection.badge(item.badge) {
                         menuBadge(badge)
                     }
@@ -134,13 +155,13 @@ struct ModernSideMenu: View {
                 }
                 if !dynamicTypeSize.isAccessibilitySize {
                     Image(systemName: "chevron.right").font(.caption2.weight(.bold))
-                    .foregroundStyle(selected ? EKitapligimPalette.teal : muted.opacity(0.65))
+                    .foregroundStyle(highlighted ? Winter.gold : (selected ? EKitapligimPalette.teal : muted.opacity(0.65)))
                     .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            .background(selected ? Color(hex: 0xE6F1E9) : .clear, in: RoundedRectangle(cornerRadius: 17))
+            .background(highlighted ? Winter.navy : (selected ? Color(hex: 0xE6F1E9) : .clear), in: RoundedRectangle(cornerRadius: 17))
             .overlay { RoundedRectangle(cornerRadius: 17).stroke(selected ? Color(hex: 0xC8DFD2) : .clear) }
             .contentShape(RoundedRectangle(cornerRadius: 17))
         }

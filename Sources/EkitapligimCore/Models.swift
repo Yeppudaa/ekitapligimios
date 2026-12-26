@@ -9,6 +9,7 @@ public struct SiteStatsDTO: Decodable, Equatable, Sendable {
     public let booksWithCover: Int
     public let booksWithSummary: Int
     public let lastRebuildDate: Int
+    public let newYear2027: Bool?
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -19,6 +20,8 @@ public struct SiteStatsDTO: Decodable, Equatable, Sendable {
         totalDownloadableBooks = try container.decodeIfPresent(Int.self, forKey: .totalDownloadableBooks) ?? 0
         booksWithCover = try container.decodeIfPresent(Int.self, forKey: .booksWithCover) ?? 0
         booksWithSummary = try container.decodeIfPresent(Int.self, forKey: .booksWithSummary) ?? 0
+        // Older endpoints omit the campaign flag. Only an explicit JSON boolean changes the theme.
+        newYear2027 = try? container.decode(Bool.self, forKey: .newYear2027)
         lastRebuildDate = try container.decodeIfPresent(Int.self, forKey: .lastRebuildDate) ?? 0
     }
 
@@ -31,6 +34,7 @@ public struct SiteStatsDTO: Decodable, Equatable, Sendable {
         case booksWithCover
         case booksWithSummary
         case lastRebuildDate
+        case newYear2027
     }
 }
 

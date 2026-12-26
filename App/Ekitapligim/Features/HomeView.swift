@@ -10,6 +10,8 @@ struct HomeView: View {
     var hostsAudioNavigation = false
     var onOpenMenu: (() -> Void)? = nil
 
+    @Environment(\.winter) private var winter
+    @AppStorage(WinterCampaign.preferenceKey) private var winterEnabled = true
     @State private var stats: SiteStatsDTO?
     @State private var popularBooks: [BookDTO] = []
     @State private var newestBooks: [BookDTO] = []
@@ -28,12 +30,24 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                EKitapligimPageBackground()
+                if winter { Winter.paper.ignoresSafeArea() }
+                else { EKitapligimPageBackground() }
                 ScrollView {
                     LazyVStack(spacing: 18) {
-                        headerBlock
-                        heroCard
-                        searchBar
+                        if winter {
+                            VStack(spacing: 0) {
+                                WinterHomeSearch(search: openSearch)
+                                WinterHero { container.open(route: .catalog) }
+                            }
+                            if !WinterPick.selection.isEmpty {
+                                WinterShelf(books: newestBooks + popularBooks + editorialBooks)
+                                    .padding(.top, -18)
+                            }
+                        } else {
+                            headerBlock
+                            heroCard
+                            searchBar
+                        }
                         nextBookSection
                         genreSection
                         chatPreviewCard
@@ -92,7 +106,11 @@ struct HomeView: View {
                 .accessibilityIdentifier("home.scroll")
                 .clipped()
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if winter { WinterHomeBar(onOpenMenu: onOpenMenu) }
+            }
             .toolbar(.hidden, for: .navigationBar)
+            .toolbarColorScheme(winter ? .dark : nil, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 BookDetailDestination(bookIDString: id)
             }
@@ -245,11 +263,13 @@ struct HomeView: View {
         }
     }
 
+    private func openSearch() {
+        container.open(route: .catalog)
+        container.isCatalogSearchPresented = true
+    }
+
     private var searchBar: some View {
-        Button {
-            container.open(route: .catalog)
-            container.isCatalogSearchPresented = true
-        } label: {
+        Button(action: openSearch) {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass")
                     .accessibilityHidden(true)
@@ -443,8 +463,9 @@ struct HomeView: View {
 
     @ViewBuilder private var chatPreviewCard: some View {
         VStack(spacing: 0) {
-            ModernHeroView(artwork: "community_reader_salon", eyebrow: HomeRefreshL10n.text("chat.eyebrow"),
-                title: HomeRefreshL10n.text("chat.title"), subtitle: HomeRefreshL10n.text("chat.subtitle"), minHeight: 180)
+            ModernHeroView(artwork: "community_reader_salon", eyebrow: winter ? WinterL10n.text("chatTag") : HomeRefreshL10n.text("chat.eyebrow"),
+                title: winter ? WinterL10n.text("chat") : HomeRefreshL10n.text("chat.title"),
+                subtitle: winter ? WinterL10n.text("chatBody") : HomeRefreshL10n.text("chat.subtitle"), minHeight: 180)
             EKChatHomePreviewCard(
             roomName: chatRoom?.name ?? L10n.menuChat,
             roomDescription: {
@@ -741,10 +762,11 @@ struct HomeView: View {
             async let newestRequest = container.books.books(
                 page: 1, query: nil, category: nil, author: nil, publisher: nil, isbn: nil, order: "latest", premiumOnly: false
             )
-            let (loadedStats, novels, newest) = try await (
-                statsRequest, novelRequest, newestRequest
-            )
-
+            let loadedStats = try await statsRequest
+            if let enabled = loadedStats.newYear2027, !Task.isCancelled {
+                winterEnabled = enabled
+            }
+            let (novels, newest) = try await (novelRequest, newestRequest)
             stats = loadedStats
             popularBooks = novels
             newestBooks = newest.books

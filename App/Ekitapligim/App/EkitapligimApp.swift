@@ -5,12 +5,14 @@ import EkitapligimCore
 @MainActor
 struct EkitapligimApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @AppStorage(WinterCampaign.preferenceKey) private var winterEnabled = true
     @StateObject private var container = AppContainer()
 
     var body: some Scene {
         WindowGroup {
             appContent
                 .environmentObject(container)
+                .environment(\.winter, WinterCampaign.isEnabled(cached: winterEnabled))
                 .preferredColorScheme(appColorScheme)
                 .onOpenURL { url in
                     _ = GoogleSignInService.handle(url)

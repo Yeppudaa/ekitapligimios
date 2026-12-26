@@ -152,6 +152,9 @@ Privacy behavior: the backend returns the same generic success response whether 
 
 ### GET `/book-stats`
 Auth: none.
+
+The iOS client accepts an optional JSON boolean `new_year_2027` for the seasonal appearance. Home caches the last explicit value in local preferences. Omitted, null and malformed values leave that choice unchanged. A classic build always uses the original design. No new request, authorization scope or server change is required.
+
 Response: site totals for books, authors, publishers, categories, downloadable books, books with covers/summaries, and the last statistics rebuild timestamp. The native home screen uses the four primary totals and supports refresh/retry states.
 
 ### GET `/books`

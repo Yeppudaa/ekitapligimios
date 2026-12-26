@@ -11,6 +11,7 @@ struct CatalogView: View {
     @ScaledMetric(relativeTo: .title2) private var heroTitleSize: CGFloat = 25
     @ScaledMetric(relativeTo: .caption2) private var heroEyebrowSize: CGFloat = 11
     @State private var editorialSpotlight: BookDTO?
+    @Environment(\.winter) private var winter
     @State private var heroExpanded = true
     @State private var showingReadingHelp = false
     @State private var books: [BookDTO] = []
@@ -61,7 +62,8 @@ struct CatalogView: View {
 
     private var catalogContent: some View {
             ZStack {
-                EKitapligimPageBackground()
+                if winter { Winter.paper.ignoresSafeArea() }
+                else { EKitapligimPageBackground() }
                 ScrollView {
                     LazyVStack(spacing: 18) {
                         catalogHero
@@ -86,6 +88,9 @@ struct CatalogView: View {
             .navigationTitle(L10n.catalogTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
+            .toolbarBackground(winter ? Winter.navy : Color(red: 251 / 255, green: 254 / 255, blue: 254 / 255), for: .navigationBar)
+            .toolbarBackground(winter ? .visible : .automatic, for: .navigationBar)
+            .toolbarColorScheme(winter ? .dark : nil, for: .navigationBar)
             .searchable(
                 text: $query,
                 isPresented: $container.isCatalogSearchPresented,
@@ -99,6 +104,7 @@ struct CatalogView: View {
                         displayModeRawValue = displayMode.toggled.rawValue
                     } label: {
                         Image(systemName: displayMode == .list ? "square.grid.2x2" : "list.bullet")
+                            .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.teal)
                     }
                     .accessibilityLabel(displayMode == .list ? L10n.catalogShowGrid : L10n.catalogShowList)
                     .accessibilityIdentifier("catalog.displayMode")
@@ -106,6 +112,7 @@ struct CatalogView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingFilters = true } label: {
                         Image(systemName: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                            .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.teal)
                     }
                     .accessibilityLabel(L10n.catalogFiltersTitle)
                     .accessibilityIdentifier("catalog.filters")
@@ -151,16 +158,17 @@ struct CatalogView: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(filters.categoryID.isEmpty ? HomeRefreshL10n.text("catalog.title") : selectedCategoryTitle)
-                            .font(.system(.title3, design: .serif, weight: .bold))
-                            .foregroundStyle(EKitapligimPalette.ink)
+                            .font(winter ? Winter.title(19) : .system(.title3, design: .serif, weight: .bold))
+                            .foregroundStyle(winter ? Winter.cream : EKitapligimPalette.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(L10n.catalogHeroBookCount(formattedTotalBooks))
-                            .font(.caption).foregroundStyle(EKitapligimPalette.tealDark)
+                            .font(.caption).foregroundStyle(winter ? Winter.gold : EKitapligimPalette.tealDark)
                     }
                     Spacer(minLength: 0)
                     if !dynamicTypeSize.isAccessibilitySize {
                         Button { heroExpanded = true } label: {
                             Image(systemName: "arrow.up.and.down")
+                                .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.teal)
                                 .frame(width: 48, height: 48)
                         }.accessibilityLabel(HomeRefreshL10n.text("catalog.expand"))
                     }
@@ -171,44 +179,54 @@ struct CatalogView: View {
         .padding(.vertical, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            GeometryReader { geometry in
-                Image(ModernCatalogArtwork.asset(categoryID: filters.categoryID))
-                    .resizable().scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .trailing)
-                    .clipped()
-                    .overlay {
-                        LinearGradient(stops: [
-                            .init(color: Color(hex: 0xFFFAF2).opacity(0.98), location: 0),
-                            .init(color: Color(hex: 0xFFFAF2).opacity(0.90), location: 0.36),
-                            .init(color: Color(hex: 0xFFFAF2).opacity(0.40), location: 0.64),
-                            .init(color: Color(hex: 0xFFFAF2).opacity(0.04), location: 1)
-                        ], startPoint: .leading, endPoint: .trailing)
-                    }
+            if winter {
+                WinterArtwork(name: "ny_bogaz", focus: 0.67)
+                    .overlay(LinearGradient(colors: [Winter.night.opacity(0.98), Winter.night.opacity(0.82), Winter.night.opacity(0.29)],
+                                            startPoint: .leading, endPoint: .trailing))
+            } else {
+                classicCatalogBackground
             }
-            .accessibilityHidden(true)
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color(hex: 0xDCE5DF).opacity(0.8))
+                .strokeBorder((winter ? Winter.edge : Color(hex: 0xDCE5DF)).opacity(0.8))
         }
         .shadow(color: Color(hex: 0x294F4C).opacity(0.06), radius: 14, y: 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("catalog.scenicHero")
     }
 
+    private var classicCatalogBackground: some View {
+        GeometryReader { geometry in
+            Image(ModernCatalogArtwork.asset(categoryID: filters.categoryID))
+                .resizable().scaledToFill()
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .trailing)
+                .clipped()
+                .overlay {
+                    LinearGradient(stops: [
+                        .init(color: Color(hex: 0xFFFAF2).opacity(0.98), location: 0),
+                        .init(color: Color(hex: 0xFFFAF2).opacity(0.90), location: 0.36),
+                        .init(color: Color(hex: 0xFFFAF2).opacity(0.40), location: 0.64),
+                        .init(color: Color(hex: 0xFFFAF2).opacity(0.04), location: 1)
+                    ], startPoint: .leading, endPoint: .trailing)
+                }
+        }
+        .accessibilityHidden(true)
+    }
+
     private var catalogHeroCopy: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(HomeRefreshL10n.text("catalog.eyebrow"))
                 .font(.system(size: heroEyebrowSize, weight: .semibold)).tracking(0.9)
-                .foregroundStyle(Color(hex: 0x236673))
+                .foregroundStyle(winter ? Winter.gold : Color(hex: 0x236673))
                 .fixedSize(horizontal: false, vertical: true)
             catalogHeroTitle
-                .font(.system(size: heroTitleSize, weight: .medium, design: .serif))
-                .foregroundStyle(Color(hex: 0x173F4B))
+                .font(winter ? Winter.title(25) : .system(size: heroTitleSize, weight: .medium, design: .serif))
+                .foregroundStyle(winter ? Winter.cream : Color(hex: 0x173F4B))
                 .lineSpacing(1)
             Text(HomeRefreshL10n.text("catalog.subtitle"))
-                .font(.caption).foregroundStyle(Color(hex: 0x4D6D78))
+                .font(.caption).foregroundStyle(winter ? Winter.mist : Color(hex: 0x4D6D78))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             catalogHeroActions
@@ -217,7 +235,15 @@ struct CatalogView: View {
     }
 
     @ViewBuilder private var catalogHeroTitle: some View {
-        if filters.categoryID.isEmpty {
+        if winter && filters.categoryID.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(HomeRefreshL10n.text("catalog.title.lead"))
+                Text(HomeRefreshL10n.text("catalog.title.emphasis"))
+                    .font(Winter.title(25, italic: true)).foregroundStyle(Winter.gold)
+            }
+            .tracking(-0.65).fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        } else if filters.categoryID.isEmpty {
             (Text(HomeRefreshL10n.text("catalog.title.lead"))
                 + Text("\n")
                 + Text(HomeRefreshL10n.text("catalog.title.emphasis"))
@@ -237,7 +263,7 @@ struct CatalogView: View {
                     .font(.caption.weight(.bold)).foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 13).padding(.vertical, 10).frame(minHeight: 44)
-                    .background(Color(hex: 0x205865), in: Capsule())
+                    .background(winter ? Winter.red : Color(hex: 0x205865), in: Capsule())
                     .overlay { Capsule().strokeBorder(.white.opacity(0.18)) }
             }.buttonStyle(.plain)
             Button { showingReadingHelp = true } label: {
@@ -534,6 +560,8 @@ private struct CatalogHeroColumns: Layout {
 }
 
 private struct CatalogCategoryChip: View {
+    @Environment(\.winter) private var winter
+    private var activeColor: Color { winter ? Winter.navy : EKitapligimPalette.teal }
     let title: String
     var countLabel: String? = nil
     let isSelected: Bool
@@ -556,10 +584,10 @@ private struct CatalogCategoryChip: View {
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
             .frame(minHeight: 44)
-            .background(isSelected ? EKitapligimPalette.teal : Color.white, in: Capsule())
+            .background(isSelected ? activeColor : Color.white, in: Capsule())
             .contentShape(Capsule())
             .overlay {
-                Capsule().stroke(isSelected ? EKitapligimPalette.teal : EKitapligimPalette.border)
+                Capsule().stroke(isSelected ? activeColor : EKitapligimPalette.border)
             }
             .shadow(color: isSelected ? EKitapligimPalette.teal.opacity(0.22) : .clear, radius: 8, y: 3)
         }

@@ -120,7 +120,8 @@ struct ModernParityUITestHost: View {
     @ViewBuilder private var standaloneContent: some View {
         switch screen {
         case "home", "menu", "catalog", "profile", "keyboard-shell":
-            RootView().environment(\.scenePhase, ModernParityLibraryFixture.enabled ? .active : .inactive)
+            let winterPreview = ProcessInfo.processInfo.environment["MODERN_PARITY_WINTER"] == "1"
+            RootView().environment(\.scenePhase, ModernParityLibraryFixture.enabled || winterPreview ? .active : .inactive)
         case "library": NavigationStack { LibraryView() }
         case "requests": NavigationStack { BookRequestsView() }
         case "forum": CommunityView()
@@ -576,6 +577,13 @@ private enum ModernParityPayload {
             return ["books": books, "pagination": pagination]
         }
         if path.contains("/books/") || path.contains("/book-detail/") {
+            if let pick = WinterPick.selection.first(where: { $0.id == url.lastPathComponent }) {
+                var record = book(1)
+                record["id"] = pick.id
+                record["title"] = pick.title
+                record["author"] = pick.author
+                return ["book": record]
+            }
             if let requestedID = Int(url.lastPathComponent), (900041...900048).contains(requestedID) {
                 return ["book": book(requestedID - 900040)]
             }

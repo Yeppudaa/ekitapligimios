@@ -4,6 +4,7 @@ import EkitapligimCore
 @MainActor
 struct AudioBooksView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.winter) private var winter
     @StateObject private var model: AudioCatalogModel
     @ObservedObject var controller: AudioPlaybackController
     let account: String?
@@ -55,11 +56,17 @@ struct AudioBooksView: View {
     }
     private var hero: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(AudioL10n.text("heroEyebrow")).font(.caption2.weight(.bold)).tracking(1.5).foregroundStyle(AudioStyle.teal)
-            Text(AudioL10n.text("heroTitle")).font(.system(.largeTitle, design: .serif, weight: .bold)).foregroundStyle(AudioStyle.ink).fixedSize(horizontal: false, vertical: true)
-            Text(AudioL10n.text("heroMessage")).font(.subheadline).foregroundStyle(AudioStyle.muted).fixedSize(horizontal: false, vertical: true)
-            heroListen
-                .frame(maxWidth: .infinity, alignment: .center)
+            Text(AudioL10n.text("heroEyebrow")).font(.caption2.weight(.bold)).tracking(1.5).foregroundStyle(winter ? Winter.gold : AudioStyle.teal)
+            Text(AudioL10n.text("heroTitle")).font(winter ? Winter.title(36) : .system(.largeTitle, design: .serif, weight: .bold)).foregroundStyle(winter ? Winter.cream : AudioStyle.ink).fixedSize(horizontal: false, vertical: true)
+            Text(AudioL10n.text("heroMessage")).font(.subheadline).foregroundStyle(winter ? Winter.mist : AudioStyle.muted).fixedSize(horizontal: false, vertical: true)
+            if winter {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { winterButtons }.fixedSize()
+                    VStack(alignment: .leading, spacing: 4) { winterButtons }
+                }
+            } else {
+                heroListen.frame(maxWidth: .infinity, alignment: .center)
+            }
             if let book = model.hero {
                 AudioCoverView(book: book, width: 120).frame(maxWidth: .infinity).padding(.vertical, 6)
                 Button { onBook(book.id) } label: {
@@ -78,12 +85,31 @@ struct AudioBooksView: View {
             }
         }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                GeometryReader { geometry in
-                    AudioArtwork(name: "audio_story_landscape").frame(width: geometry.size.width, height: geometry.size.height).clipped()
-                    LinearGradient(colors: [AudioStyle.cream.opacity(0.99), AudioStyle.paper.opacity(0.8), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)
+                if winter {
+                    WinterArtwork(name: "ny_kitaplik", focus: 1)
+                        .overlay(LinearGradient(colors: [Winter.navy.opacity(0.95), Winter.night.opacity(0.55)],
+                                                startPoint: .leading, endPoint: .trailing))
+                } else {
+                    GeometryReader { geometry in
+                        AudioArtwork(name: "audio_story_landscape").frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                        LinearGradient(colors: [AudioStyle.cream.opacity(0.99), AudioStyle.paper.opacity(0.8), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
                 }
             }.clipShape(RoundedRectangle(cornerRadius: 25))
     }
+    @ViewBuilder private var winterButtons: some View {
+        Button {
+            if let id = model.hero?.id { onBook(id) }
+        } label: {
+            WinterPill(text: AudioL10n.text("startListening"), icon: "headphones", compact: true)
+        }
+        .buttonStyle(.plain).disabled(model.hero == nil).accessibilityIdentifier("audio.catalog.start")
+        Button(action: onLibrary) {
+            Text(AudioL10n.text("library")).font(Winter.sans(13, bold: true)).foregroundStyle(Winter.cream)
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
     private var heroListen: some View {
         AudioActionButton(title: AudioL10n.text("startListening"), icon: "headphones", prominent: true) {
             if let id = model.hero?.id { onBook(id) }

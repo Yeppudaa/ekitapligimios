@@ -3,6 +3,7 @@ import EkitapligimCore
 
 @MainActor
 struct ModernHomeGenreStrip: View {
+    @Environment(\.winter) private var winter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .headline) private var tileWidth = 148.0
     @ScaledMetric(relativeTo: .headline) private var tileHeight = 182.0
@@ -37,7 +38,7 @@ struct ModernHomeGenreStrip: View {
                         .frame(minHeight: tileHeight, alignment: .bottomLeading)
                         .background {
                             GeometryReader { geometry in
-                                Image("home_genre_\(genre.1)").resizable().scaledToFill()
+                                Image(winter ? "ny_genre_\(genre.1)" : "home_genre_\(genre.1)").resizable().scaledToFill()
                                     .frame(width: geometry.size.width, height: geometry.size.height)
                                     .clipped()
                                     .overlay {
@@ -70,13 +71,14 @@ struct ModernHomeGenreStrip: View {
                 Text(title).lineLimit(2, reservesSpace: true)
             }
         }
-        .font(.system(.headline, design: .serif, weight: .bold))
+        .font(winter ? Winter.title(17) : .system(.headline, design: .serif, weight: .bold))
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 struct ModernHomeSpotlight: View {
+    @Environment(\.winter) private var winter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var minimumCopyWidth = 180.0
     let book: BookDTO
@@ -99,16 +101,21 @@ struct ModernHomeSpotlight: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
             .background {
-                Image("home_next_scene").resizable().scaledToFill()
-                    .overlay { LinearGradient(colors: [Color(hex: 0xFFFCF8), Color(hex: 0xFFFCF8).opacity(0.94), Color(hex: 0xFFFCF8).opacity(0.48)], startPoint: .leading, endPoint: .trailing) }
-                    .allowsHitTesting(false)
+                if winter { WinterRecommendationArt() }
+                else { classicArt }
             }
             .clipShape(RoundedRectangle(cornerRadius: 22))
             .contentShape(RoundedRectangle(cornerRadius: 22))
-            .overlay { RoundedRectangle(cornerRadius: 22).stroke(EKitapligimPalette.border) }
+            .overlay { RoundedRectangle(cornerRadius: 22).stroke(winter ? Winter.edge : EKitapligimPalette.border) }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("home.nextBook")
+    }
+
+    private var classicArt: some View {
+        Image("home_next_scene").resizable().scaledToFill()
+            .overlay { LinearGradient(colors: [Color(hex: 0xFFFCF8), Color(hex: 0xFFFCF8).opacity(0.94), Color(hex: 0xFFFCF8).opacity(0.48)], startPoint: .leading, endPoint: .trailing) }
+            .allowsHitTesting(false)
     }
 
     private var cover: some View {
@@ -120,11 +127,15 @@ struct ModernHomeSpotlight: View {
 
     private var copy: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(book.title).font(.system(.title3, design: .serif, weight: .bold))
+            Text(book.title).font(winter ? Winter.title(21) : .system(.title3, design: .serif, weight: .bold))
                 .foregroundStyle(EKitapligimPalette.ink).fixedSize(horizontal: false, vertical: true)
             if !book.author.isEmpty {
                 Text(book.author).font(.subheadline).foregroundStyle(EKitapligimPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if winter && !book.description.isEmpty {
+                Text(book.description).font(Winter.sans(12)).lineLimit(2)
+                    .foregroundStyle(Winter.ink.opacity(0.85))
             }
             Label(HomeRefreshL10n.text("next.caption"), systemImage: "book")
                 .font(.caption).foregroundStyle(EKitapligimPalette.muted)
@@ -134,7 +145,7 @@ struct ModernHomeSpotlight: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .frame(minHeight: 44)
-                .background(EKitapligimPalette.teal, in: Capsule())
+                .background(winter ? Winter.pine : EKitapligimPalette.teal, in: Capsule())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .multilineTextAlignment(.leading)
@@ -246,6 +257,7 @@ private struct ModernLibraryResumeItem: View {
 
 @MainActor
 struct ModernHomePromoPair: View {
+    @Environment(\.winter) private var winter
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 12) {
@@ -258,7 +270,26 @@ struct ModernHomePromoPair: View {
         .accessibilityIdentifier("home.scenicPromos")
     }
 
-    private func promo(teal: Bool) -> some View {
+    @ViewBuilder private func promo(teal: Bool) -> some View {
+        if winter {
+            WinterCard(artwork: teal ? "ny_tren" : "ny_kupa",
+                       title: HomeRefreshL10n.text(teal ? "promo.reading.title" : "promo.new.title"),
+                       subtitle: HomeRefreshL10n.text(teal ? "promo.reading.subtitle" : "promo.new.subtitle")) {
+                NavigationLink {
+                    CatalogView(initialOrder: "latest", embeddedInNavigationStack: true)
+                } label: {
+                    WinterPill(text: HomeRefreshL10n.text(teal ? "catalog.explore" : "promo.new.action"),
+                               arrow: true, style: .cream, compact: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(teal ? "home.promo.explore" : "home.promo.newBooks")
+            }
+        } else {
+            classicPromo(teal: teal)
+        }
+    }
+
+    private func classicPromo(teal: Bool) -> some View {
         VStack(alignment: .leading, spacing: 13) {
             UniformCardText(HomeRefreshL10n.text(teal ? "promo.reading.title" : "promo.new.title"), lines: 2)
                 .font(.system(.title, design: .serif, weight: .bold))
@@ -401,6 +432,7 @@ struct ModernHomeCategoryShowcase: View {
 }
 
 struct ModernHomeLibraryBanner: View {
+    @Environment(\.winter) private var winter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stats: SiteStatsDTO?
     let onLibrary: () -> Void
@@ -409,6 +441,30 @@ struct ModernHomeLibraryBanner: View {
     let onCategories: () -> Void
 
     var body: some View {
+        Group {
+            if winter {
+                VStack(spacing: 12) {
+                    WinterCard(artwork: "ny_mektup", title: HomeRefreshL10n.text("libraryBanner.title"),
+                               subtitle: HomeRefreshL10n.text("libraryBanner.subtitle")) {
+                        Button(action: onLibrary) {
+                            WinterPill(text: HomeRefreshL10n.text("libraryBanner.action"), arrow: true, style: .pine, compact: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("home.libraryBanner.open")
+                    }
+                    statistics.padding(.horizontal, 12).padding(.bottom, 14)
+                }
+                .background(Winter.cream, in: RoundedRectangle(cornerRadius: 19))
+                .overlay { RoundedRectangle(cornerRadius: 19).strokeBorder(Winter.edge) }
+            } else {
+                classicBanner
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.scenicLibrary")
+    }
+
+    private var classicBanner: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 11) {
                 Text(HomeRefreshL10n.text("libraryBanner.title"))
@@ -442,8 +498,6 @@ struct ModernHomeLibraryBanner: View {
             .accessibilityHidden(true)
         }
         .clipShape(RoundedRectangle(cornerRadius: 19))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home.scenicLibrary")
     }
 
     @ViewBuilder private var statistics: some View {

@@ -21,14 +21,18 @@ struct EKitapligimMenuButton: View {
 /// One opaque surface for both the custom Home header and native toolbar placements.
 @MainActor
 struct EKitapligimMenuButtonFace: View {
+    @Environment(\.winter) private var winter
     let hasUnread: Bool
 
     var body: some View {
         Image(systemName: "line.3.horizontal")
             .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(EKitapligimPalette.ink)
+            .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.ink)
             .frame(width: 44, height: 44)
-            .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(winter ? Winter.navy : .white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                if winter { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.25)) }
+            }
             .overlay(alignment: .topTrailing) {
                 if hasUnread {
                     Circle()

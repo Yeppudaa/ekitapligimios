@@ -129,6 +129,10 @@ final class BookLibraryUITests: XCTestCase {
             var movingUp = true
             if element.exists {
                 let frame = element.frame
+                // The winter bar pins both library actions above the scrolling detail.
+                if ["book.library.shelf", "book.library.favorite"].contains(element.identifier),
+                   app.buttons["book.detail.back"].frame.intersects(CGRect(x: 0, y: frame.minY, width: app.frame.width, height: frame.height)),
+                   element.isHittable, app.frame.contains(frame) { return }
                 let visible = frame.intersection(bounds)
                 // Accessible book cards can be taller than the viewport. Their tap
                 // target must be visible; requiring the entire card skips past it.

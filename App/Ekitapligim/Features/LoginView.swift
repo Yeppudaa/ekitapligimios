@@ -4,6 +4,7 @@ import EkitapligimCore
 
 @MainActor
 struct LoginView: View {
+    @Environment(\.winter) private var winter
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -76,8 +77,12 @@ struct LoginView: View {
 
     private var brandHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
-            EKitapligimBrandLogo()
-                .frame(width: 205, height: 58)
+            if winter {
+                WinterLogo().frame(maxWidth: 169).padding(15)
+                    .background(Winter.sky, in: RoundedRectangle(cornerRadius: 15))
+            } else {
+                EKitapligimBrandLogo().frame(width: 205, height: 58)
+            }
             Text(L10n.loginCommunityTagline)
                 .font(.subheadline)
                 .foregroundStyle(Color(hex: 0x637671))

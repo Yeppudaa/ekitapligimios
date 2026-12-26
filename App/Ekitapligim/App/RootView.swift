@@ -101,6 +101,7 @@ struct RootView: View {
     private var tabs: some View {
         GeometryReader { geometry in
             activeContent
+                .environment(\.winterMenu, shellMenuAction)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .environment(\.replyViewportHeight, max(0, geometry.size.height - geometry.safeAreaInsets.bottom - geometry.safeAreaInsets.top))
                 // Lists reserve room for the floating AI launcher so their last row stays tappable.

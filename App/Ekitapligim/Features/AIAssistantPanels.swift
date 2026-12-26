@@ -153,6 +153,7 @@ struct AILauncherHiddenKey: PreferenceKey {
 
 @MainActor
 struct AIAssistantLauncher: View {
+    @Environment(\.winter) private var winter
     @ObservedObject var model: AIAssistantModel
     @Binding var isCollapsed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -196,7 +197,8 @@ struct AIAssistantLauncher: View {
 
     private func launcherLabel(expanded: Bool) -> some View {
         HStack(spacing: 9) {
-            AIEmblem(size: 38)
+            if winter { WinterEmblem() }
+            else { AIEmblem(size: 38) }
             if expanded {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(AIL10n.text("title")).font(.subheadline.weight(.bold))

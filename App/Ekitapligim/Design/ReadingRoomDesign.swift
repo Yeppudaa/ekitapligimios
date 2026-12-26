@@ -16,13 +16,14 @@ struct ReadingRoomStyle {
 }
 
 struct ReadingRoomArtwork: View {
+    @Environment(\.winter) private var winter
     let name: String
     var height: CGFloat = 160
     var body: some View {
         Color.clear.frame(height: height)
             .overlay {
                 GeometryReader { geometry in
-                    Image(name).resizable().scaledToFill()
+                    Image(winter ? (Winter.backdrop(name) ?? name) : name).resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
                 }

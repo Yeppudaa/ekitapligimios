@@ -1,5 +1,9 @@
 # App Store Metadata Draft
 
+## 2027 yeni yıl görünümü için Türkçe güncelleme taslağı
+
+Yeni yıl kitaplığındaki 14 kitabı keşfedin. Karlı İstanbul manzarası eşliğinde kitap kapaklarına dokunarak yakından bakın. Ana sayfada ve kitap detayında kar tanesi düğmesiyle yağışı durdurup yeniden başlatabilirsiniz.
+
 ## Premium and VIP pricing — 6 December 2026
 
 App Store Connect confirmed the following customer prices for Türkiye. The selected Apple price points are the closest available to a 30% increase.
