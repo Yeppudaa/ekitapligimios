@@ -471,7 +471,7 @@ struct CatalogView: View {
                 NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookRow(book: book) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("catalog.book.\(book.id)")
-                    .overlay(alignment: .topTrailing) {
+                    .overlay(alignment: .topLeading) {
                         if winter {
                             Button { preview = book } label: {
                                 Image(systemName: "eye.fill").foregroundStyle(Winter.navy)
@@ -492,7 +492,7 @@ struct CatalogView: View {
                     NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookGridItem(book: book) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("catalog.book.\(book.id)")
-                    .overlay(alignment: .topTrailing) {
+                    .overlay(alignment: .topLeading) {
                         if winter {
                             Button { preview = book } label: {
                                 Image(systemName: "eye.fill").foregroundStyle(Winter.navy)

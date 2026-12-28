@@ -157,6 +157,7 @@ struct ProfileView: View {
             .floatingLauncherClearance()
         }
         .accessibilityIdentifier("profile.scroll")
+        .onChange(of: route) { _, destination in if destination != nil { manage = false } }
         .membershipFlow(container.iyzicoCheckout, enabled: route == nil) { route = .premium }
     }
 

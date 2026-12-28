@@ -185,6 +185,15 @@ public enum IyzicoCheckoutPolicy {
     /// A UUID v4 in lowercase, the idempotency key the server expects for one checkout attempt.
     public static func newClientKey() -> String { UUID().uuidString.lowercased() }
 
+    /// Mirrors WebBilling.location for the single-payment endpoint.
+    public static func billingValues(_ input: [IyzicoBillingField: String]) -> [IyzicoBillingField: String] {
+        let city = (input[.city] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var fields = input
+        fields[.country] = "Türkiye"
+        fields[.address] = city + ", Türkiye"
+        return fields
+    }
+
     public static func isComplete(_ values: [IyzicoBillingField: String]) -> Bool {
         IyzicoBillingField.allCases.allSatisfy { !(values[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }

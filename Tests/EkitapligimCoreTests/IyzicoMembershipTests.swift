@@ -21,6 +21,24 @@ final class IyzicoMembershipTests: XCTestCase {
         XCTAssertFalse(plan88(1, "vip", 0, "").isSinglePayment)
     }
 
+    func testSinglePaymentUsesFourInputsAndWebsiteLocation() {
+        let fields = IyzicoCheckoutPolicy.billingValues(buyer)
+        XCTAssertTrue(IyzicoCheckoutPolicy.isComplete(fields))
+        XCTAssertEqual(fields[.address], "Ankara, Türkiye")
+        XCTAssertEqual(fields[.country], "Türkiye")
+        var missingCity = buyer
+        missingCity[.city] = " "
+        XCTAssertFalse(IyzicoCheckoutPolicy.isComplete(IyzicoCheckoutPolicy.billingValues(missingCity)))
+    }
+
+    func testOptionsRenderOnlyConfirmedUpgradeTargets() throws {
+        XCTAssertEqual(try options().offer(for: annual88), .subscribe)
+        XCTAssertEqual(try options(blocked: true).offer(for: annual88), .retry)
+        XCTAssertEqual(try options("stop").offer(for: annual88), .upgrade)
+        XCTAssertEqual(try options("native").offer(for: plan88(1, "aylik", 1)), .current(nil))
+        XCTAssertEqual(try options("native", price: 1).offer(for: annual88), .active("1 Ay"))
+    }
+
     func testNewSubscriptionFieldsAndConsent() throws {
         let quote = try options().quote(for: annual88)
         XCTAssertThrowsError(try quote.checkoutFields(buyer, recurring: false, payNow: true))
@@ -94,13 +112,74 @@ final class IyzicoMembershipTests: XCTestCase {
         guard case .provider = controller.state.screen else { return XCTFail("Expected verified form") }
         await controller.check()
         XCTAssertEqual(sync, 0)
+        XCTAssertTrue(controller.state.canResume)
         controller.resume()
+        guard case .provider = controller.state.screen else { return XCTFail("Pending form missing") }
         await controller.check()
         XCTAssertEqual(sync, 1)
         guard case .result(_, "member.verified", _) = controller.state.screen else { return XCTFail("Not verified") }
         controller.activate(account: "B")
         XCTAssertNil(controller.state.screen)
         XCTAssertNil(controller.state.center)
+    }
+
+    @MainActor func testReviewUnknownAndDeclinedAreNotResumable() async throws {
+        for status in ["REVIEW", "UNKNOWN", "UNPAID", "FAILED", "EXPIRED", "CANCELED", "ABANDONED"] {
+            let service = try MemberFixture88(status: status)
+            let flow = IyzicoMembershipController(service: service) { XCTFail("Not paid"); return false }
+            flow.activate(account: "A")
+            await flow.choose(annual88)
+            await flow.submit(buyer, recurring: true, payNow: false)
+            await flow.check()
+            flow.resume()
+            XCTAssertFalse(flow.state.canResume)
+            guard case .result = flow.state.screen else { return XCTFail(status) }
+        }
+    }
+
+    @MainActor func testPriceChangeBeforeSubmitNeverInitializesPayment() async throws {
+        let service = try MemberFixture88(changedPrice: true)
+        let flow = IyzicoMembershipController(service: service) { XCTFail("Not paid"); return false }
+        flow.activate(account: "A")
+        await flow.choose(annual88)
+        await flow.submit(buyer, recurring: true, payNow: false)
+        XCTAssertEqual(flow.state.error, IyzicoL10n.text("error.planChanged"))
+        let requests = await service.requests
+        XCTAssertEqual(requests, ["upgrade_options"])
+    }
+
+    @MainActor func testStopRequotesBeforeChargingAndDoesNotReuseConsent() async throws {
+        let service = try MemberFixture88(upgrade: true)
+        let flow = IyzicoMembershipController(service: service) { true }
+        flow.activate(account: "A")
+        await flow.choose(annual88)
+        await flow.stopForUpgrade(confirmed: true)
+        guard case .invoice(let quote) = flow.state.screen else { return XCTFail("No renewed quote") }
+        XCTAssertEqual(quote.from?.mode, "iyzico")
+        await flow.submit(buyer, recurring: true, payNow: false)
+        XCTAssertNotNil(flow.state.error)
+        await flow.submit(buyer, recurring: true, payNow: true)
+        guard case .provider = flow.state.screen else { return XCTFail("Missing provider") }
+        let requests = await service.requests
+        XCTAssertEqual(requests, ["upgrade_options", "upgrade_stop", "upgrade_options", "upgrade_options", "upgrade_start"])
+    }
+
+    @MainActor func testAccountSwitchDropsDelayedConfirmation() async throws {
+        let service = try MemberFixture88(status: "ACTIVE")
+        var flow: IyzicoMembershipController?
+        flow = IyzicoMembershipController(service: service) {
+            flow?.activate(account: "B")
+            return true
+        }
+        let controller = try XCTUnwrap(flow)
+        controller.activate(account: "A")
+        await controller.choose(annual88)
+        await controller.submit(buyer, recurring: true, payNow: false)
+        await controller.check(returned: true)
+        XCTAssertNil(controller.state.screen)
+        XCTAssertFalse(controller.state.busy)
+        XCTAssertFalse(controller.state.canResume)
+        flow = nil
     }
 
     @MainActor func testStopAndCardFlowRefreshesServerWithoutGrantingAccess() async throws {
@@ -137,9 +216,21 @@ private let formData88 = Data(#"{"subscription_plan":4,"amount_minor":75000,"sub
 private actor MemberFixture88: IyzicoCheckoutServing {
     let endpoint: URL
     var requests: [String] = []
-    init() throws { endpoint = try XCTUnwrap(URL(string: "https://ekitapligim.com/iyzico/mobil")) }
+    let fixedStatus: String?
+    let upgrade: Bool
+    let changedPrice: Bool
+    init(status: String? = nil, upgrade: Bool = false, changedPrice: Bool = false) throws {
+        self.changedPrice = changedPrice
+        fixedStatus = status
+        self.upgrade = upgrade
+        endpoint = try XCTUnwrap(URL(string: "https://ekitapligim.com/iyzico/mobil"))
+    }
     func catalog(account: String?, checkPayment: Bool) async throws -> IyzicoCatalog {
-        IyzicoCatalog(plans: [annual88], order: nil, checkoutReady: true)
+        let plan = changedPrice
+            ? IyzicoPlan(id: 4, code: "yillik", title: "Premium", amountMinor: 75001, lengthUnit: "year",
+                         lengthAmount: 1, canPurchase: true, active: false, endsAt: 0)
+            : annual88
+        return IyzicoCatalog(plans: [plan], order: nil, checkoutReady: true)
     }
     func start(account: String, plan: IyzicoPlan, clientKey: String, buyer: [String:String]) async throws -> IyzicoOrder {
         throw IyzicoCheckoutError.invalidConfiguration
@@ -149,11 +240,11 @@ private actor MemberFixture88: IyzicoCheckoutServing {
         requests.append(op)
         switch op {
         case "membership_center": return centerData88()
-        case "membership_stop": return Data(#"{"stopped":true}"#.utf8)
-        case "subscription_start", "membership_card": return formData88
-        case "upgrade_options": return optionsData(nil)
+        case "membership_stop", "upgrade_stop": return Data(#"{"stopped":true}"#.utf8)
+        case "subscription_start", "membership_card", "upgrade_start": return formData88
+        case "upgrade_options": return optionsData(upgrade ? (requests.contains("upgrade_stop") ? "iyzico" : "stop") : nil)
         case "subscription_status":
-            let status = requests.filter { $0 == op }.count == 1 ? "PENDING" : "ACTIVE"
+            let status = fixedStatus ?? (requests.filter { $0 == op }.count == 1 ? "PENDING" : "ACTIVE")
             return Data(#"{"status":"\#(status)"}"#.utf8)
         default: throw IyzicoCheckoutError.invalidResponse
         }

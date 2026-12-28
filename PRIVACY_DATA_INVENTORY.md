@@ -4,11 +4,15 @@
 
 The existing public statistics response may set one device-local Boolean in UserDefaults (`appearance.new_year_2027`). The app keeps the last explicit value across sessions. The snow controls are per-view state. The shelf uses the existing first-party HTTPS cover host. Its public titles and identifiers ship in the app. This appearance adds no account fields, trackers, analytics events, permissions or new external recipients. The existing UserDefaults declaration applies.
 
-## Card payments through iyzico (2026-12-06)
+## Card payments through iyzico (1.1.7)
 Premium plans can be paid by card through the website's iyzico Checkout Form, next to the unchanged
 App Store purchase. Before opening iyzico, the app sends the signed-in account's bearer token and the
-billing details the user types (first and last name, mobile phone, city, country, billing address) to
-the first-party `https://ekitapligim.com/iyzico/mobil` endpoint. The server passes them to iyzico for
+billing details the user types (first and last name, mobile phone, city) to the first-party website.
+For lifetime and VIP purchases, `/iyzico/mobil` also receives the default country Türkiye and a city-based
+billing address. Recurring purchases use `/iyzico/mobil-abonelik` with the plan, quoted price and consent
+flags. The same endpoint returns account-specific transaction history, status, renewal and plan dates
+and supports card replacement and renewal cancellation. These responses stay in memory for the session.
+The server passes the required billing details to iyzico for
 the invoice and the payment, as the website and Android app already do. Card numbers are entered only on
 iyzico's hosted page inside a non-persistent WKWebView; the app never reads or stores them. The form
 values live in view state only and are discarded when the form closes. The request uses an ephemeral

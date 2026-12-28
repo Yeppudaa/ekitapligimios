@@ -7,6 +7,7 @@ public struct MembershipState: Sendable {
     public fileprivate(set) var screen: Screen?
     public fileprivate(set) var center: MembershipCenter?
     public fileprivate(set) var busy = false
+    public fileprivate(set) var canResume = false
     public fileprivate(set) var error: String?
     public fileprivate(set) var notice: String?
     public init() {}
@@ -71,6 +72,11 @@ public struct MembershipState: Sendable {
     private func options(_ account: String, _ token: Int) async throws -> MembershipOptions {
         let data = try await request(account, token, ["operation": "upgrade_options"])
         return try JSONDecoder().decode(MembershipOptions.self, from: data)
+    }
+
+    public func previewOptions() async -> MembershipOptions? {
+        guard let account, !state.busy else { return nil }
+        return try? await options(account, revision)
     }
 
     private func load(_ account: String, _ token: Int, query: MembershipHistoryQuery) async throws -> MembershipCenter {
@@ -173,9 +179,10 @@ public struct MembershipState: Sendable {
     }
 
     public func resume() {
-        guard !state.busy, let form = pendingForm, case .result(let id, "member.waiting", false) = state.screen,
+        guard !state.busy, state.canResume, let form = pendingForm, case .result(let id, "member.waiting", false) = state.screen,
               id == form.id else { return }
         state.error = nil
+        state.canResume = false
         state.screen = .provider(form)
     }
 
@@ -188,6 +195,8 @@ public struct MembershipState: Sendable {
         default: return
         }
         await run { user, token in
+            self.state.canResume = false
+            if returned { self.pendingForm = nil }
             self.state.screen = .result(id, "member.waiting", card)
             if card {
                 // An ACTIVE subscription alone does not prove that the bank accepted a new card.
@@ -218,8 +227,11 @@ public struct MembershipState: Sendable {
                     self.pendingForm = nil
                     self.state.screen = .result(id, status == "UNPAID" ? "member.unpaid" : "member.closed", false)
                     return
-                case "PENDING", "REVIEW": continue
-                default: throw IyzicoCheckoutError.invalidResponse
+                case "PENDING", "REVIEW":
+                    self.state.canResume = status == "PENDING" && !returned && self.pendingForm?.id == id
+                default:
+                    self.state.screen = .result(id, "member.unknown", false)
+                    return
                 }
             }
         }

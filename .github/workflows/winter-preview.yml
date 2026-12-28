@@ -6,7 +6,7 @@ jobs:
   ios-build:
     if: ${{ !startsWith(github.ref, 'refs/heads/codex/release-review-') }}
     name: iOS build and tests (${{ matrix.device }})
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -22,6 +22,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select App Store compatible Xcode
         run: bash Scripts/select-ci-xcode.sh
+      - name: Choose available simulator
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          devices=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','--json']))["devices"]
+          targets=[d for runtime in sorted(devices,reverse=True) if '.iOS-' in runtime for d in devices[runtime] if d['name'].startswith('${{ matrix.device }}') and d.get('isAvailable')]
+          device=next((d for d in targets if d['name'] in ['iPhone 16','iPhone 17','iPad Air 11-inch (M3)','iPad Air 11-inch (M4)']),targets[0])
+          print('Simulator:',device['name'])
+          with open(os.environ['GITHUB_ENV'],'a') as env: print("DEVICE="+device["udid"],file=env)
+          PY
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -55,13 +65,14 @@ jobs:
           -parallel-testing-enabled NO
           -test-timeouts-enabled YES
           -only-testing:EkitapligimTests/WinterAppearanceTests
+          -only-testing:EkitapligimTests/PremiumLayoutTests
           -only-testing:EkitapligimUITests/WinterAppearanceUITests
           -only-testing:EkitapligimUITests/EkitapligimUITests/testVipShowsBothPaymentMethodsAndCardOpensBillingForm
           -only-testing:EkitapligimUITests/EkitapligimUITests/testCaptureAppStoreScreenshots
           -project Ekitapligim.xcodeproj
           -scheme Ekitapligim
           -configuration Development
-          -destination '${{ matrix.destination }}'
+          -destination "platform=iOS Simulator,id=$DEVICE"
           -resultBundlePath ${{ matrix.resultBundle }}
           -clonedSourcePackagesDirPath .build/xcode-packages
           -disableAutomaticPackageResolution

@@ -52,9 +52,9 @@ struct MembershipDashboard: View {
             }.memberCard()
         }
         transactions
-            .confirmationDialog(memberText("stopTitle"), isPresented: Binding(
+            .alert(memberText("stopTitle"), isPresented: Binding(
                 get: { stopping != nil }, set: { if !$0 { stopping = nil } }
-            ), titleVisibility: .visible, presenting: stopping) { item in
+            ), presenting: stopping) { item in
                 Button(memberText("stop"), role: .destructive) {
                     Task { await flow.manage(item, action: .stop, confirmed: true) }
                 }

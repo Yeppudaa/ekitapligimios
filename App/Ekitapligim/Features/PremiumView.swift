@@ -233,7 +233,11 @@ private struct PremiumContentView: View {
 
     private var productsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PremiumSectionHeading(title: L10n.premiumPlans, subtitle: PremiumDesignL10n.text("plans.subtitle"))
+            if !winter {
+                PremiumSectionHeading(title: L10n.premiumPlans, subtitle: PremiumDesignL10n.text("plans.subtitle"))
+            } else if hasPremium {
+                Text(memberText("otherPlans")).font(Winter.title(22))
+            }
             if isSignedIn {
                 Button { Task { await iyzico.subscriptions.showCenter() } } label: {
                     Label(IyzicoL10n.text("member.title"), systemImage: "creditcard").frame(minHeight: 44)
@@ -286,7 +290,8 @@ private struct PremiumContentView: View {
                     .accessibilityIdentifier("premium.plan.\(offer.code)")
                     }
                     if isSelected {
-                        if let term = offer.card, term.isSubscription, !term.active, isSignedIn, term.canPurchase {
+                        if let term = offer.card, term.isSubscription, !term.active, isSignedIn, term.canPurchase,
+                           iyzico.options?.offer(for: term) == .subscribe {
                             RecurringTerms(plan: term, accepted: Binding(
                                 get: { iyzico.consentPlan == term },
                                 set: { iyzico.consentPlan = $0 ? term : nil }
@@ -302,6 +307,7 @@ private struct PremiumContentView: View {
                             appStoreEnabled: !isBusy && !paymentInProgress && !iyzico.state.awaitingPayment,
                             isRestoring: isRestoring,
                             restoreEnabled: !isBusy && !paymentInProgress,
+                            subscriptionOffer: offer.card.flatMap { $0.isSubscription ? iyzico.options?.offer(for: $0) : nil },
                             onCard: { payByCard(offer.card) },
                             onAppStore: { payWithAppStore(offer.appStore?.id) },
                             onRestore: { restorePurchases() }

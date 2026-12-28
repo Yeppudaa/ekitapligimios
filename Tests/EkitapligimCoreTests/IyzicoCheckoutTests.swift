@@ -139,6 +139,26 @@ final class IyzicoCheckoutTests: XCTestCase {
         }
     }
 
+    func testMembershipUsesAuthenticatedFormOnSeparateEndpoint() async throws {
+        let site = try XCTUnwrap(URL(string: "https://ekitapligim.com"))
+        let service = IyzicoCheckoutRepository(webBaseURL: site, tokens: FakeTokens(), refresh: { _ in })
+        let request = try service.makeRequest(token: "ms_at_x",
+            body: ["operation": "subscription_status", "subscription_id": "37"], membership: true)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.absoluteString, "https://ekitapligim.com/iyzico/mobil-abonelik")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer ms_at_x")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
+        XCTAssertEqual(String(decoding: request.httpBody ?? Data(), as: UTF8.self), "operation=subscription_status&subscription_id=37")
+        let plan = IyzicoPlan(id: 1, code: "aylik", title: "Test", amountMinor: 10000, lengthUnit: "month",
+                              lengthAmount: 1, canPurchase: true, active: false, endsAt: 0)
+        do {
+            _ = try await service.start(account: "fixture-only", plan: plan, clientKey: "test", buyer: [:])
+            XCTFail("Renewing plans must never use the one-time route")
+        } catch let error as IyzicoCheckoutError {
+            XCTAssertEqual(error.code, "plan_unavailable")
+        }
+    }
+
     func testRequestsAreBoundToTheEndpointAndBearer() throws {
         let repository = IyzicoCheckoutRepository(webBaseURL: URL(string: "https://ekitapligim.com/")!,
                                                   tokens: FakeTokens(), refresh: { _ in })

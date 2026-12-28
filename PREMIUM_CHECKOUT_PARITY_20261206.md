@@ -2,17 +2,34 @@
 
 The product owner chose to offer both payment methods on iOS:
 
-- **Kredi kartı ile öde** — the website's iyzico Checkout Form, the same flow as Android 1.2.83.
+- **Kredi kartı ile öde** — the website's iyzico checkout and subscriptions as in Android 1.2.88.
 - **App Store ile öde** — StoreKit 2 purchase and server-verified restoration of subscriptions and permanent purchases.
 
 App Review risk: The embedded card checkout for digital membership can block App Review in Türkiye under
 Guidelines 3.1.1 and 3.1.1(a). The owner chose to keep both buttons. Disclose both payment methods in
 the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#payments)
 
+## iOS 1.1.7 (57) card payments
+
+The Turkish copy follows the Android checkout, subscription consent, plan comparison and membership center. StoreKit retains its own provider name, prices, disclosures, purchase, restore and management actions.
+
+The catalog and single purchases use `/iyzico/mobil`. Lifetime and VIP are single purchases. For these two plans the client supplies Türkiye and the city followed by Türkiye as the two extra website billing fields. The four recurring intervals use authenticated form POSTs to `/iyzico/mobil-abonelik`. The account must match before and after each request.
+
+| Operation | Contract |
+| --- | --- |
+| `upgrade_options` | Read current term, eligible target prices and blocked status. Recheck before payment. |
+| `subscription_start` | Send plan ID, expected amount in minor units, four buyer fields and explicit recurring consent. |
+| `upgrade_stop`, `upgrade_start` | Match the source, plan, mode, end date and target. Require separate stop confirmation where necessary. Recheck the new quote and require immediate switch and recurring consents. |
+| `subscription_status` | Only ACTIVE followed by account synchronization can confirm access. Resume only an unfinished PENDING form before provider return. |
+| `membership_center` | Read summary, subscriptions, history filters and pages. |
+| `membership_refresh`, `membership_card`, `membership_stop` | Bind actions to the subscription ID, expected status and paid-through date. Require confirmation to turn off renewal. |
+
+Provider HTML stays in memory. The bank callback goes through `/abonelik-ve-odemeler/donus` before `/iyzico/mobil-sonuc`. The app verifies the result on the server. Test fixtures do not charge a card or stop a real renewal.
+
 ## Flow
 1. Plan cards are radio options; the yearly plan is preselected. Each card shows the website (TRY) price.
 2. The selected plan expands to show the two methods with separate prices and localized billing terms.
-3. Card: invoice form (name, surname, mobile, city, country, address) → iyzico page in a non-persistent
+3. Card: invoice form (name, surname, mobile, city) → iyzico page in a non-persistent
    WKWebView → iyzico returns to `/iyzico/mobil-sonuc`, the page closes and the order is checked.
 4. The order card (open, waiting, paid, failed, expired) appears above the plans while an order exists.
    A paid order reloads `me/subscription`; "Üyeliği eşitle" retries if the tier is not active yet.
@@ -29,7 +46,7 @@ the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/ap
 
 ## Rules kept from Android
 - The initial hosted URL accepts `cpp.iyzipay.com?token=…`, `cpp.iyzipay.com/?token=…`, or a `/checkoutform` URL from `api.iyzipay.com`. Production and sandbox use distinct hosts. Build 54 rejected the first form and displayed a connection error after invoice submission. [iyzico Checkout Form example](https://docs.iyzico.com/en/payment-methods/checkoutform/cf-implementation/cf-sample-imp.)
-- WebView: HTTPS only; on ekitapligim.com only `/iyzico/donus` loads and `/iyzico/mobil-sonuc` closes the page.
+- Single-payment WebView uses HTTPS. On ekitapligim.com only `/iyzico/donus` loads and `/iyzico/mobil-sonuc` closes the page.
 - A page that does not render in 45 s, an HTTP error or a crashed web process shows "Ödeme sayfası yüklenemedi".
 - The result stays visible for a newly paid order while the membership syncs. Historical paid orders are shown while their plan is active.
 - Membership is never granted by the app; only the server's verified order status counts.

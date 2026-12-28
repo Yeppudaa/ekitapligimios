@@ -35,6 +35,22 @@ public struct MembershipOptions: Decodable, Sendable, Equatable {
     public let targets: [Target]
     public let blocked: Bool
 
+    public enum Offer: Equatable, Sendable {
+        case subscribe, upgrade, retry, current(String?), longer, active(String)
+    }
+
+    public func offer(for plan: IyzicoPlan) -> Offer {
+        if let term = current {
+            if (1...4).contains(term.plan), term.end > 0 {
+                if plan.id == term.plan { return .current(term.remaining) }
+                if plan.id < term.plan { return .longer }
+                if (try? quote(for: plan)) != nil { return .upgrade }
+            }
+            if (1...6).contains(term.plan) { return .active(term.title) }
+        }
+        return blocked ? .retry : .subscribe
+    }
+
     public func quote(for plan: IyzicoPlan) throws -> MembershipQuote {
         guard plan.isSubscription, plan.canPurchase, !plan.active else { throw membershipError("plan_unavailable") }
         if let current {

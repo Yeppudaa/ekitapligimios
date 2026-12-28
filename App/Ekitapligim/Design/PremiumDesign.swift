@@ -485,6 +485,7 @@ struct PremiumCheckoutPanel: View {
     var appStoreEnabled = true
     var isRestoring = false
     var restoreEnabled = true
+    var subscriptionOffer: MembershipOptions.Offer? = nil
     let onCard: () -> Void
     let onAppStore: () -> Void
     var onRestore: (() -> Void)? = nil
@@ -496,7 +497,14 @@ struct PremiumCheckoutPanel: View {
                 .foregroundStyle(PremiumStyle.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if offer.isActiveOnWebsite, let card = offer.card {
+            if case .current(let remaining) = subscriptionOffer {
+                Label(memberText("current"), systemImage: "checkmark.circle.fill").font(.headline)
+                if let remaining, !remaining.isEmpty { Text(memberText("remaining", remaining)) }
+            } else if case .longer = subscriptionOffer {
+                Text(memberText("longer"))
+            } else if case .active(let title) = subscriptionOffer {
+                Text(memberText("active", title))
+            } else if offer.isActiveOnWebsite, let card = offer.card {
                 Label(card.endsAt > 0
                       ? String(format: IyzicoL10n.text("checkout.activeUntil"), Self.date(card.endsAt))
                       : IyzicoL10n.text("checkout.activeForever"),
@@ -519,7 +527,16 @@ struct PremiumCheckoutPanel: View {
                     .buttonStyle(PremiumPressStyle())
                     .disabled(!cardEnabled || cardBusy || appStoreBusy)
                     .accessibilityIdentifier("premium.checkout.card")
-                    if offer.card?.isSubscription != true {
+                    if subscriptionOffer == .upgrade {
+                        PremiumMethodNote(text: memberText("nextTier"), systemImage: "bolt.fill")
+                    } else if subscriptionOffer == .retry {
+                        PremiumMethodNote(text: memberText("pendingAttempt"), systemImage: "clock")
+                    } else if card.isSubscription {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) { subscriptionAssurance }
+                            VStack(alignment: .leading) { subscriptionAssurance }
+                        }
+                    } else {
                         PremiumMethodNote(text: IyzicoL10n.text("method.cardNote"), systemImage: "checkmark.shield")
                     }
                 }
@@ -551,6 +568,11 @@ struct PremiumCheckoutPanel: View {
         .padding(.bottom, 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("premium.checkout")
+    }
+
+    @ViewBuilder private var subscriptionAssurance: some View {
+        Label(memberText("secure"), systemImage: "lock.fill").font(.caption).fixedSize(horizontal: false, vertical: true)
+        Label(memberText("activate"), systemImage: "bolt.fill").font(.caption).fixedSize(horizontal: false, vertical: true)
     }
 
     private static func date(_ seconds: Int64) -> String {

@@ -19,6 +19,10 @@ App Store Connect confirmed the following customer prices for Türkiye. The sele
 
 The four subscription changes apply to new subscribers in Türkiye. Existing subscribers retain their current prices. Lifetime and VIP use Türkiye as the base storefront and Apple generates equivalent prices for the other storefronts. The app reads localized App Store prices from StoreKit. [App Store Connect subscriptions](https://appstoreconnect.apple.com/apps/6789584323/distribution/subscriptions) · [In-app purchases](https://appstoreconnect.apple.com/apps/6789584323/distribution/iaps)
 
+## TestFlight 1.1.7 (57)
+
+Review the 2027 appearance on iPhone and iPad, including the book detail toolbar, category picker, grouped navigation and Premium comparison. Signed-in users can open subscription management from Profile or Premium. When available, card checkout through iyzico offers recurring monthly, quarterly, six-month and annual plans and one-time lifetime or VIP purchases. Card details and card updates use the payment provider's form. StoreKit purchases and restoration remain available. The website checkout can process real payments even in TestFlight. Use test accounts and a verified sandbox for any transactional checks.
+
 ## TestFlight 1.1.5 — 6 December 2026
 
 Premium and VIP Supporter show App Store payment and, when the first-party catalog offers it, one-time card payment using iyzico's hosted checkout. The draft for testers covers plan selection, purchase, cancellation, recovery after closing the payment page, and restoring purchases. The device test plan and the App Review limitation for external payments are documented in [Premium checkout validation](PREMIUM_CHECKOUT_PARITY_20261206.md).

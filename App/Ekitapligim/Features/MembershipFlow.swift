@@ -30,7 +30,10 @@ private struct MembershipPresenter: ViewModifier {
         }, set: { if !$0 { model.subscriptions.dismiss() } }), onDismiss: {
             model.consentPlan = nil
             if openPlans { openPlans = false; plans?() }
-            Task { await model.controller.refresh(reportFailure: false) }
+            Task {
+                await model.controller.refresh(reportFailure: false)
+                await model.refreshOptions()
+            }
         }) {
             MembershipPage(model: model) {
                 openPlans = true
@@ -77,11 +80,12 @@ private struct MembershipPage: View {
                                 }
                             case .result(_, let message, _):
                                 Text(IyzicoL10n.text(message)).font(.headline)
-                                if message == "member.waiting" {
+                                if state.canResume {
                                     Button(memberText("continue")) { flow.resume() }
                                 }
-                                Button(memberText("check")) { Task { await flow.check() } }
-                                Button(memberText("title")) { Task { await flow.showCenter() } }
+                                if ["member.waiting", "member.sync", "member.unknown"].contains(message) {
+                                    Button(memberText("check")) { Task { await flow.check() } }
+                                }
                                 Button(memberText("done")) { flow.dismiss() }
                             default: EmptyView()
                             }
@@ -136,7 +140,15 @@ struct RecurringTerms: View {
         let amount = IyzicoCheckoutPolicy.payAmount(plan.amountMinor)
         VStack(alignment: .leading, spacing: 10) {
             Text(memberText("tagline"))
-            DisclosureGroup(memberText("terms"), isExpanded: $expanded) {
+            Button { expanded.toggle() } label: {
+                HStack {
+                    Text(memberText("terms")).bold().multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("membership.terms")
+            if expanded {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(memberText("price", plan.displayTitle, amount, frequency, amount))
                     Text(memberText("renewal"))
@@ -145,7 +157,6 @@ struct RecurringTerms: View {
                     }
                 }.padding(.vertical, 8)
             }
-            .accessibilityIdentifier("membership.terms")
             Divider()
             if upgrade {
                 Toggle(memberText("confirmNow", plan.displayTitle), isOn: $confirmNow)
@@ -174,7 +185,7 @@ private struct MembershipInvoice: View {
             Text(plan.displayTitle).font(Winter.title(25))
             Text(memberText("secure")).font(.subheadline)
             Text(memberText("amount"))
-            Text(price).font(.title.bold())
+            Text(IyzicoCheckoutPolicy.lira(plan.amountMinor)).font(.title.bold())
         }
         .foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading).padding(20)
         .background(Winter.sky, in: RoundedRectangle(cornerRadius: 18))
@@ -213,7 +224,7 @@ private struct MembershipInvoice: View {
             Button {
                 Task { await flow.submit(buyer, recurring: accepted, payNow: confirmNow) }
             } label: {
-                Text(IyzicoCheckoutPolicy.payTitle(plan.amountMinor)).font(.headline)
+                Text(PremiumOffer.cardTitle(price: IyzicoCheckoutPolicy.lira(plan.amountMinor))).font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 46)
             }
             .buttonStyle(.borderedProminent).tint(Winter.pine)

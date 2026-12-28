@@ -164,3 +164,12 @@
 "member.continue" = "Ödemeye devam et";
 "member.cardFailed" = "Kart formu yüklenemedi.";
 "member.open" = "Ödeme seçeneklerini aç";
+"member.unknown" = "Ödeme durumu alınamadı. Yeniden ödeme yapmadan önce durumu kontrol edin.";
+"member.activate" = "Hemen Aktivasyon";
+"member.current" = "Mevcut planım";
+"member.longer" = "Mevcut planın daha uzun.";
+"member.active" = "%@ üyeliğin aktif.";
+"member.nextTier" = "Üst planın ödemeyle birlikte hemen başlar";
+"member.pendingAttempt" = "Önceki işlemin durumu iyzico üzerinden doğrulanacak.";
+"member.otherPlans" = "Diğer Üyelik Planları";
+"member.allPlans" = "Üyelik Planları";

@@ -267,7 +267,8 @@ struct IyzicoBillingFormView: View {
     let onBack: () -> Void
     let onSubmit: ([IyzicoBillingField: String]) -> Void
 
-    @State private var values: [IyzicoBillingField: String] = [.country: IyzicoL10n.text("field.country.default")]
+    @State private var values: [IyzicoBillingField: String] = [:]
+    private var billingValues: [IyzicoBillingField: String] { IyzicoCheckoutPolicy.billingValues(values) }
     @FocusState private var focus: IyzicoBillingField?
 
     var body: some View {
@@ -375,8 +376,6 @@ struct IyzicoBillingFormView: View {
                     field(.city, palette)
                 }
             }
-            field(.country, palette)
-            field(.address, palette)
         }
     }
 
@@ -405,7 +404,7 @@ struct IyzicoBillingFormView: View {
                 .keyboardType(spec == .phone ? .phonePad : .default)
                 .textInputAutocapitalization(spec == .phone ? .never : .words)
                 .autocorrectionDisabled()
-                .submitLabel(spec == .address ? .done : .next)
+                .submitLabel(spec == .city ? .done : .next)
                 .focused($focus, equals: spec)
                 .onSubmit { advance(from: spec) }
                 .disabled(busy)
@@ -427,7 +426,7 @@ struct IyzicoBillingFormView: View {
     }
 
     private func advance(from spec: IyzicoBillingField) {
-        let all = IyzicoBillingField.allCases
+        let all: [IyzicoBillingField] = [.name, .surname, .phone, .city]
         guard let index = all.firstIndex(of: spec), index + 1 < all.count else { focus = nil; return }
         focus = all[index + 1]
     }
@@ -466,11 +465,11 @@ struct IyzicoBillingFormView: View {
             IyzicoPrimaryButton(
                 title: busy ? IyzicoL10n.text("checkout.preparing") : IyzicoCheckoutPolicy.payTitle(plan.amountMinor),
                 systemImage: "lock.fill", busy: busy,
-                enabled: IyzicoCheckoutPolicy.isComplete(values), palette: palette,
+                enabled: IyzicoCheckoutPolicy.isComplete(billingValues), palette: palette,
                 accessibilityID: "iyzico.form.submit"
             ) {
                 focus = nil
-                onSubmit(values)
+                onSubmit(billingValues)
             }
             if focus == nil {
                 IyzicoPaymentMarks(palette: palette)

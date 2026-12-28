@@ -164,3 +164,12 @@
 "member.continue" = "Continue payment";
 "member.cardFailed" = "Could not load the card form.";
 "member.open" = "Open payment options";
+"member.unknown" = "Payment status is unavailable. Check the status before paying again.";
+"member.activate" = "Instant activation";
+"member.current" = "My current plan";
+"member.longer" = "Your current plan is longer.";
+"member.active" = "Your %@ membership is active.";
+"member.nextTier" = "Your upgraded plan starts as soon as you pay";
+"member.pendingAttempt" = "The previous transaction will be verified with iyzico.";
+"member.otherPlans" = "Other membership plans";
+"member.allPlans" = "Membership plans";
