@@ -12,11 +12,13 @@ struct WinterSnow: ViewModifier {
     @State private var onScreen = false
     var home = false
     var paused = false
+    var externalRunning: Bool? = nil
+    var centeredControl = false
 
     func body(content: Content) -> some View {
         content
             .background {
-                if running && visible && onScreen && !paused && scenePhase == .active {
+                if (externalRunning ?? running) && visible && onScreen && !paused && scenePhase == .active {
                     TimelineView(.animation(minimumInterval: 1.0 / 30)) { frame in
                         Canvas { context, size in
                             let time = frame.date.timeIntervalSinceReferenceDate
@@ -35,6 +37,7 @@ struct WinterSnow: ViewModifier {
             .onAppear { onScreen = true }
             .onDisappear { onScreen = false }
             .overlay(alignment: home ? .bottomTrailing : .topTrailing) {
+                if externalRunning == nil {
                 Button { running.toggle() } label: {
                     Image(systemName: "snowflake")
                         .font(.system(size: 20, weight: .medium))
@@ -53,7 +56,8 @@ struct WinterSnow: ViewModifier {
                 .accessibilityIdentifier("winter.snow")
                 .accessibilityLabel(WinterL10n.text(running ? "pause" : "play"))
                 .padding(home ? 7 : 3)
-                .padding(.trailing, home ? 64 : 0)
+                .padding(.trailing, home && !centeredControl ? 64 : 0)
+                }
             }
     }
 

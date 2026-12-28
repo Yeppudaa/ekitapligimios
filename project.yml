@@ -55,8 +55,8 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: App/Ekitapligim/Support/Info.plist
-        MARKETING_VERSION: "1.1.6"
-        CURRENT_PROJECT_VERSION: "56"
+        MARKETING_VERSION: "1.1.7"
+        CURRENT_PROJECT_VERSION: "57"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: QA67383767
         # Select AppIcon to restore both the classic icon and the classic interface.

@@ -131,6 +131,10 @@ public enum IyzicoCheckoutError: Error, Equatable, Sendable {
                 if let message, !message.isEmpty { return message }
                 return IyzicoL10n.text("error.buyer")
             case "price_changed", "order_changed", "plan_unavailable": return IyzicoL10n.text("error.planChanged")
+            case "upgrade_changed", "membership_changed": return IyzicoL10n.text("member.changed")
+            case "subscription_exists": return IyzicoL10n.text("member.blocked")
+            case "renewal_unconfirmed": return IyzicoL10n.text("member.unconfirmed")
+            case "consent_required": return IyzicoL10n.text("member.consent")
             case "payment_unresolved": return IyzicoL10n.text("error.unresolved")
             case "checkout_unavailable", "initialize_failed": return IyzicoL10n.text("error.unavailable")
             default: return IyzicoL10n.text("error.generic")
@@ -180,6 +184,15 @@ public enum IyzicoCheckoutPolicy {
 
     /// A UUID v4 in lowercase, the idempotency key the server expects for one checkout attempt.
     public static func newClientKey() -> String { UUID().uuidString.lowercased() }
+
+    /// Mirrors WebBilling.location for the single-payment endpoint.
+    public static func billingValues(_ input: [IyzicoBillingField: String]) -> [IyzicoBillingField: String] {
+        let city = (input[.city] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var fields = input
+        fields[.country] = "Türkiye"
+        fields[.address] = city + ", Türkiye"
+        return fields
+    }
 
     public static func isComplete(_ values: [IyzicoBillingField: String]) -> Bool {
         IyzicoBillingField.allCases.allSatisfy { !(values[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

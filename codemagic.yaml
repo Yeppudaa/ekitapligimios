@@ -1,6 +1,6 @@
 workflows:
   ios-testflight-current:
-    name: Ekitapligim iOS TestFlight 1.1.5
+    name: Ekitapligim iOS TestFlight 1.1.7
     max_build_duration: 90
     instance_type: mac_mini_m2
     triggering:
@@ -37,7 +37,7 @@ workflows:
           swift test --xunit-output build/current-release/core-tests.xml 2>&1 | tee build/current-release/core-tests.log
           xcodebuild -resolvePackageDependencies -project Ekitapligim.xcodeproj -scheme Ekitapligim \
             -clonedSourcePackagesDirPath .build/xcode-packages 2>&1 | tee build/current-release/packages.log
-      - name: Run StoreKit purchase, Premium layout and checkout UI tests
+      - name: Run StoreKit, Premium, iyzico and winter appearance tests on iPhone and iPad
         script: |
           set -euo pipefail
           evidence="$PWD/build/current-release"
@@ -50,13 +50,16 @@ workflows:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
             "CODE_SIGN_ENTITLEMENTS=$PWD/Scripts/ci-simulator.entitlements")
           xcodebuild test -scheme EkitapligimModernUnit "${common[@]}" \
+            -only-testing:EkitapligimTests/WinterAppearanceTests \
             -only-testing:EkitapligimTests/PremiumPurchaseTests -only-testing:EkitapligimTests/PremiumLayoutTests \
             -resultBundlePath "$evidence/premium-unit.xcresult" 2>&1 | tee "$evidence/premium-unit.log"
           xcodebuild test -scheme Ekitapligim "${common[@]}" \
+            -only-testing:EkitapligimUITests/WinterAppearanceUITests \
             -only-testing:EkitapligimUITests/EkitapligimUITests/testVipShowsBothPaymentMethodsAndCardOpensBillingForm \
             -resultBundlePath "$evidence/premium-ui.xcresult" 2>&1 | tee "$evidence/premium-ui.log"
           ipad=$(python3 -c 'import json, sys; runtimes = json.load(open(sys.argv[1]))["devices"]; print(next(d["udid"] for r in sorted(runtimes, reverse=True) if ".iOS-" in r for d in runtimes[r] if d["name"].startswith("iPad Pro 13-inch")))' "$evidence/simulators.json")
           xcodebuild test -scheme Ekitapligim "${common[@]/$device/$ipad}" \
+            -only-testing:EkitapligimUITests/WinterAppearanceUITests \
             -only-testing:EkitapligimUITests/EkitapligimUITests/testCaptureAppStoreScreenshots \
             -resultBundlePath "$evidence/ipad-navigation.xcresult" 2>&1 | tee "$evidence/ipad-navigation.log"
           for suite in premium-unit premium-ui ipad-navigation; do
@@ -69,7 +72,7 @@ workflows:
           import sys
           from pathlib import Path
 
-          for suite, minimum in [("premium-unit", 33), ("premium-ui", 1), ("ipad-navigation", 1)]:
+          for suite, minimum in [("premium-unit", 36), ("premium-ui", 7), ("ipad-navigation", 7)]:
               summary = json.loads((Path(sys.argv[1]) / f"{suite}-summary.json").read_text())
               assert summary["passedTests"] >= minimum and summary["failedTests"] == summary["skippedTests"] == 0, summary
           PY

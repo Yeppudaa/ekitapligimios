@@ -3,6 +3,7 @@ import EkitapligimCore
 
 @MainActor
 struct AudioBookDetailView: View {
+    @Environment(\.winter) private var winter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var model: AudioDetailModel
     @ObservedObject var controller: AudioPlaybackController
@@ -96,11 +97,11 @@ struct AudioBookDetailView: View {
                     Label(AudioL10n.text(book.isDemo ? "demo" : "storyVoice"), systemImage: "headphones")
                         .font(.caption2.weight(.bold)).tracking(1).fixedSize(horizontal: false, vertical: true).foregroundStyle(AudioStyle.cream).padding(.horizontal, 14).padding(.vertical, 9)
                         .background(AudioStyle.ink.opacity(0.8)).clipShape(Capsule())
-                    AudioCoverView(book: book, width: 154).rotationEffect(.degrees(-3)).rotation3DEffect(.degrees(-5), axis: (x: 0, y: 1, z: 0))
+                    AudioCoverView(book: book, width: 154).padding(.trailing, winter ? 78 : 0).rotationEffect(.degrees(-3)).rotation3DEffect(.degrees(-5), axis: (x: 0, y: 1, z: 0))
                 }.padding(.bottom, 22).padding(.top, 18)
             }.background {
                 GeometryReader { geometry in
-                    AudioArtwork(name: book.title.localizedCaseInsensitiveContains("Küçük Prens") ? "audio_detail_prince_landscape" : "audio_story_landscape")
+                    AudioArtwork(name: winter ? "ny_gramofon_990" : book.title.localizedCaseInsensitiveContains("Küçük Prens") ? "audio_detail_prince_landscape" : "audio_story_landscape")
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                 }.accessibilityHidden(true)
             }

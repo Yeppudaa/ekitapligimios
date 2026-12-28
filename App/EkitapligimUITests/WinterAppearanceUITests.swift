@@ -14,6 +14,7 @@ final class WinterAppearanceUITests: XCTestCase {
         let toggle = app.buttons["winter.expand"]
         let snow = app.buttons["winter.snow"]
         reveal(snow, in: home)
+        XCTAssertEqual(snow.label, "Kar yağışını durdur")
         toggleTwice(snow)
         capture(app, "winter-home")
 
@@ -37,8 +38,20 @@ final class WinterAppearanceUITests: XCTestCase {
         }
         let detailSnow = app.buttons["winter.snow"]
         XCTAssertFalse(cover.frame.intersects(detailSnow.frame))
+        XCTAssertEqual(detailSnow.label, "Kar yağışını durdur")
+        assertSeparateButtons((header + ["winter.snow"]).map { app.buttons[$0] })
         toggleTwice(detailSnow)
         capture(app, "winter-book")
+        let before = detailSnow.frame
+        let from = detail.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.65))
+        let to = detail.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.54))
+        let top = cover.frame.minY
+        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
+        if detail.frame.height < 820 { XCTAssertLessThan(cover.frame.minY, top) }
+        XCTAssertEqual(detailSnow.frame.minY, before.minY, accuracy: 1)
+        XCTAssertTrue(detailSnow.isHittable)
+        capture(app, "winter-scroll")
+        to.press(forDuration: 0.1, thenDragTo: from, withVelocity: .slow, thenHoldForDuration: 0.4)
         cover.tap()
         let close = app.buttons["winter.closePreview"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
@@ -75,11 +88,70 @@ final class WinterAppearanceUITests: XCTestCase {
         capture(app, "classic-home")
     }
 
-    private func launch(winter: Bool = true, guest: Bool = false, large: Bool = false) -> XCUIApplication {
+    func testWinterDestinationPanels() {
+        let app = launch()
+        let tabs = ["home", "community", "library", "requests", "profile"]
+        assertSeparateButtons(tabs.map { app.buttons["primary-tab-" + $0] })
+        app.buttons["primary-tab-library"].tap()
+        let catalog = app.buttons["winter.route.catalog"]
+        XCTAssertTrue(catalog.waitForExistence(timeout: 5))
+        capture(app, "winter-library")
+        catalog.tap()
+        XCTAssertTrue(app.scrollViews["catalog.scroll"].waitForExistence(timeout: 8))
+        capture(app, "winter-books")
+        app.buttons["catalog.categories"].tap()
+        XCTAssertTrue(app.textFields["catalog.category.search"].waitForExistence(timeout: 5))
+        capture(app, "winter-categories")
+        app.buttons["Kapat"].firstMatch.tap()
+        app.buttons["primary-tab-community"].tap()
+        XCTAssertTrue(app.buttons["winter.route.book-agenda"].waitForExistence(timeout: 5))
+        capture(app, "winter-community")
+    }
+
+    func testRecurringInvoiceAndConsent() {
+        let app = launch(screen: "membership-review")
+        let explore = app.buttons["premium.explorePlans"]
+        XCTAssertTrue(explore.waitForExistence(timeout: 10))
+        capture(app, "winter-premium")
+        explore.tap()
+        XCTAssertTrue(app.buttons["premium.plan.yillik"].waitForExistence(timeout: 10))
+        capture(app, "winter-plans")
+        let card = app.buttons["premium.checkout.card"]
+        for _ in 0..<7 where !card.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(card.isHittable)
+        card.tap()
+        XCTAssertTrue(app.textFields["membership.name"].waitForExistence(timeout: 10))
+        capture(app, "winter-invoice")
+        let terms = app.buttons["membership.terms"]
+        for _ in 0..<5 where !terms.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(terms.isHittable)
+        terms.tap()
+        let pay = app.buttons["membership.pay"]
+        XCTAssertTrue(pay.waitForExistence(timeout: 5))
+        XCTAssertFalse(pay.isEnabled)
+        app.scrollViews.firstMatch.swipeUp()
+        capture(app, "winter-consent")
+    }
+
+    func testSubscriptionCenter() {
+        let app = launch(screen: "membership-review")
+        let center = app.buttons["membership.center"]
+        for _ in 0..<6 where !center.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(center.isHittable)
+        center.tap()
+        XCTAssertTrue(app.buttons["membership.stop"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["membership.card"].exists)
+        capture(app, "winter-management")
+        app.buttons["membership.stop"].tap()
+        XCTAssertTrue(app.buttons["Vazgeç"].waitForExistence(timeout: 5))
+        app.buttons["Vazgeç"].tap()
+    }
+
+    private func launch(winter: Bool = true, guest: Bool = false, large: Bool = false, screen: String = "home") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-modern-parity-ui-fixture", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launchEnvironment = [
-            "MODERN_PARITY_SCREEN": "home", "MODERN_PARITY_WINTER": winter ? "1" : "0",
+            "MODERN_PARITY_SCREEN": screen, "MODERN_PARITY_STANDARD_MEMBER": screen == "membership-review" ? "1" : "0", "MODERN_PARITY_WINTER": winter ? "1" : "0",
             "MODERN_PARITY_SHELL_NAVIGATION": "1", "MODERN_PARITY_GUEST": guest ? "1" : "0",
             "MODERN_PARITY_HOME_COVERS": "1", "MODERN_PARITY_LARGE_TEXT": large ? "1" : "0"
         ]

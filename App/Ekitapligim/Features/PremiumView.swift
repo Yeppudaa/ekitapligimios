@@ -26,6 +26,7 @@ struct PremiumView: View {
 
 @MainActor
 private struct PremiumContentView: View {
+    @Environment(\.winter) private var winter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var storeKit: StoreKitPurchaseService
     @ObservedObject var iyzico: IyzicoCheckoutModel
@@ -70,6 +71,16 @@ private struct PremiumContentView: View {
             GeometryReader { geometry in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
+                        if winter {
+                            WinterScene(art: "ny_crown", title: WinterL10n.text("coverTitle"),
+                                        accent: WinterL10n.text("coverEnd"), subtitle: WinterL10n.text("premiumIntro"),
+                                        height: 190) {
+                                ViewThatFits(in: .horizontal) {
+                                    HStack { winterActions(proxy) }
+                                    VStack { winterActions(proxy) }
+                                }
+                            }
+                        } else {
                         PremiumHeroCard(membershipStatus: hasPremium ? statusTitle : nil) {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
                                 proxy.scrollTo("premium.plans", anchor: .top)
@@ -81,10 +92,12 @@ private struct PremiumContentView: View {
                             }
                         }
                         benefitsSection(availableWidth: min(600, max(0, geometry.size.width - 32)))
+                        }
                         statusSection
                         productsSection.id("premium.plans")
                         operationSection
                         vipSection.id("premium.vip")
+                        if winter { WinterPremiumGuide() }
                         actionsSection
                         legalSection
                     }
@@ -152,18 +165,28 @@ private struct PremiumContentView: View {
         }
         .onChange(of: iyzico.controller.account) {
             cardConfirmPlan = nil
+            iyzico.consentPlan = nil
             operationErrorMessage = nil
             restoredWebsiteMembership = false
         }
         .task {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-modern-parity-ui-fixture"),
-               ["vip-review", "vip-card-review"].contains(ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] ?? "") { return }
+               ["vip-review", "vip-card-review", "membership-review"].contains(ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] ?? "") { return }
             #endif
             await storeKit.prepare()
             await storeKit.refreshVipAvailability()
         }
         .preference(key: AILauncherHiddenKey.self, value: true)
+    }
+
+    @ViewBuilder private func winterActions(_ proxy: ScrollViewProxy) -> some View {
+        Button { proxy.scrollTo("premium.plans", anchor: .top) } label: {
+            WinterPill(text: WinterL10n.text("plansExplore"), icon: "arrow.down", compact: true)
+        }.buttonStyle(.plain).accessibilityIdentifier("premium.explorePlans")
+        Button { proxy.scrollTo("premium.vip", anchor: .top) } label: {
+            WinterPill(text: WinterL10n.text("vip"), icon: "diamond", style: .outline, compact: true)
+        }.buttonStyle(.plain).accessibilityIdentifier("premium.vip.shortcut")
     }
 
     private func benefitsSection(availableWidth: CGFloat) -> some View {
@@ -210,8 +233,20 @@ private struct PremiumContentView: View {
 
     private var productsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PremiumSectionHeading(title: L10n.premiumPlans, subtitle: PremiumDesignL10n.text("plans.subtitle"))
-            if let order = iyzico.state.order, !iyzico.isGuest {
+            if !winter {
+                PremiumSectionHeading(title: L10n.premiumPlans, subtitle: PremiumDesignL10n.text("plans.subtitle"))
+            } else if hasPremium {
+                Text(memberText("otherPlans")).font(Winter.title(22))
+            }
+            if isSignedIn {
+                Button { Task { await iyzico.subscriptions.showCenter() } } label: {
+                    Label(IyzicoL10n.text("member.title"), systemImage: "creditcard").frame(minHeight: 44)
+                }
+                .disabled(paymentInProgress)
+                .accessibilityIdentifier("membership.center")
+            }
+            if let order = iyzico.state.order, !iyzico.isGuest,
+               order.status.awaitsResult || (order.status == .paid && iyzico.state.membershipSynced == false) {
                 cardOrderCard(order)
             }
             if offers.isEmpty {
@@ -229,8 +264,13 @@ private struct PremiumContentView: View {
                 }
             } else {
                 let selectedCode = PremiumOffer.resolvedSelection(selectedOfferCode, in: offers)
+                if winter {
+                    WinterPremiumPlans(offers: offers, selected: selectedCode) { selectedOfferCode = $0 }
+                        .disabled(paymentInProgress)
+                }
                 ForEach(offers) { offer in
                     let isSelected = offer.code == selectedCode
+                    if !winter {
                     let productID = offer.appStore?.id ?? PremiumOffer.productID(for: offer.code) ?? ""
                     Button {
                         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { selectedOfferCode = offer.code }
@@ -248,16 +288,26 @@ private struct PremiumContentView: View {
                     .buttonStyle(PremiumPressStyle())
                     .disabled(isPurchasingAppStore)
                     .accessibilityIdentifier("premium.plan.\(offer.code)")
+                    }
                     if isSelected {
+                        if let term = offer.card, term.isSubscription, !term.active, isSignedIn, term.canPurchase,
+                           iyzico.options?.offer(for: term) == .subscribe {
+                            RecurringTerms(plan: term, accepted: Binding(
+                                get: { iyzico.consentPlan == term },
+                                set: { iyzico.consentPlan = $0 ? term : nil }
+                            ), confirmNow: .constant(false))
+                            .onDisappear { if !iyzico.hasActiveFlow { iyzico.consentPlan = nil } }
+                        }
                         PremiumCheckoutPanel(
                             offer: offer,
                             isSignedIn: isSignedIn,
                             cardBusy: iyzico.state.busy && iyzico.state.draftPlanID == offer.card?.id,
                             appStoreBusy: offer.appStore.map { storeKit.state == .purchasing(productID: $0.id) } ?? false,
-                            cardEnabled: offer.card?.canPurchase == true && !cardBlocked,
+                            cardEnabled: offer.card?.canPurchase == true && (offer.card?.isSubscription == true || offer.card?.isSinglePayment == true) && !cardBlocked,
                             appStoreEnabled: !isBusy && !paymentInProgress && !iyzico.state.awaitingPayment,
                             isRestoring: isRestoring,
                             restoreEnabled: !isBusy && !paymentInProgress,
+                            subscriptionOffer: offer.card.flatMap { $0.isSubscription ? iyzico.options?.offer(for: $0) : nil },
                             onCard: { payByCard(offer.card) },
                             onAppStore: { payWithAppStore(offer.appStore?.id) },
                             onRestore: { restorePurchases() }
@@ -300,7 +350,11 @@ private struct PremiumContentView: View {
             cardConfirmPlan = plan
             return
         }
-        iyzico.controller.choose(plan)
+        if plan.isSubscription {
+            Task { await iyzico.subscriptions.choose(plan) }
+        } else if plan.isSinglePayment {
+            iyzico.controller.choose(plan)
+        }
     }
 
     /// The App Store path is unchanged from the StoreKit-only screen.

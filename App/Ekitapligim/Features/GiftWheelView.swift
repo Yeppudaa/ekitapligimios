@@ -3,6 +3,7 @@ import UIKit
 import EkitapligimCore
 
 @MainActor struct GiftWheelView: View {
+    @Environment(\.winter) private var winter
     @ObservedObject var model: GiftWheelModel
     let isSignedIn: Bool
     let onLogin: () -> Void
@@ -21,8 +22,21 @@ import EkitapligimCore
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 0) {
+                        if winter {
+                            VStack(spacing: 10) {
+                                Text(WheelL10n.text("club")).font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
+                                Text(WheelL10n.text("title")).font(Winter.title(32)).foregroundStyle(.white)
+                                Text(LocalizedStringKey(WheelL10n.text("intro"))).font(Winter.sans(14)).foregroundStyle(Winter.mist)
+                                wheelStage
+                            }
+                            .multilineTextAlignment(.center).padding(18)
+                            .background { WinterArtwork(name: "ny_gece_1320").overlay(Winter.night.opacity(0.26)) }
+                            .clipShape(RoundedRectangle(cornerRadius: 22)).id("top")
+                            spinCard(scroll: scroll).padding(.top, 14)
+                        } else {
                         hero.id("top")
                         stage(wide: geometry.size.width >= 720 && !dynamicTypeSize.isAccessibilitySize, scroll: scroll)
+                        }
                         legend.padding(.top, 36)
                         winners.padding(.top, 32)
                         instructions.padding(.top, 32)
@@ -107,6 +121,14 @@ import EkitapligimCore
     private var wheelStage: some View {
         VStack(spacing: 18) {
             GiftWheelDisc(rotation: reduceMotion ? GiftWheelMotion.initialRotation : state.rotation, segments: state.segments)
+                .overlay { if winter {
+                    GeometryReader { geometry in
+                        Image("ny_wheel_kupa").resizable().scaledToFit().padding(6)
+                            .frame(width: geometry.size.width * 0.16, height: geometry.size.width * 0.16)
+                            .background(Winter.navy, in: Circle()).position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                            .accessibilityHidden(true)
+                    }
+                } }
                 .frame(maxWidth: 490).padding(.top, 22).id("wheel")
                 .accessibilityValue(state.spinning ? WheelL10n.text("spinning") : WheelL10n.text("discIdle"))
             if reduceMotion && state.spinning {

@@ -8,6 +8,7 @@ struct WinterBookHero<Actions: View>: View {
     let source: ReaderOpeningSource
     /// The reader's full-screen cover keeps this page alive underneath it.
     var paused = false
+    var running: Bool? = nil
     @ViewBuilder let actions: () -> Actions
     @Environment(\.dynamicTypeSize) private var type
     @State private var preview = false
@@ -33,7 +34,7 @@ struct WinterBookHero<Actions: View>: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .modifier(WinterSnow(paused: paused || preview))
+        .modifier(WinterSnow(paused: paused || preview, externalRunning: running))
         .background(alignment: .top) {
             panorama.frame(height: wide ? nil : stageHeight)
         }

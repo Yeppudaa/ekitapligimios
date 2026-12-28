@@ -47,14 +47,19 @@ struct AudioActionButton: View {
 }
 @MainActor
 struct AudioCardView: View {
+    @Environment(\.winter) private var winter
     let book: AudioBookDTO
     var action: () -> Void
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
+                if winter {
+                    WinterRecord(book: book).frame(minHeight: 165)
+                } else {
                 HStack { Spacer(minLength: 0); AudioCoverView(book: book, width: 104); Spacer(minLength: 0) }
                     .padding(.vertical, 20).frame(maxWidth: .infinity).background(AudioStyle.paper).clipShape(RoundedRectangle(cornerRadius: 13))
                     .overlay(alignment: .topTrailing) { Image(systemName: "headphones").font(.caption).foregroundStyle(AudioStyle.teal).padding(8).background(.white.opacity(0.95)).clipShape(Circle()).padding(7) }
+                }
                 UniformCardText(book.title, lines: 2).font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 UniformCardText(book.author, lines: 1).font(.caption).foregroundStyle(AudioStyle.muted)

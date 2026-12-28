@@ -124,6 +124,7 @@ struct VipAvatarFrame<Content: View>: View {
 
 /// Avatar for community lists: VIP octagon, Premium gold ring or the plain circle.
 struct MembershipAvatar: View {
+    @Environment(\.winter) private var winter
     let tier: MembershipTier
     let urlString: String?
     let username: String
@@ -132,6 +133,16 @@ struct MembershipAvatar: View {
     var foreground: Color = EKitapligimPalette.teal
 
     var body: some View {
+        if winter && tier != .member {
+            EKAvatar(urlString: urlString, username: username, size: size * 0.76,
+                     background: background, foreground: foreground)
+                .clipShape(Circle())
+                .frame(width: size, height: size)
+                .overlay { Image(tier == .vip ? "ny_vip_frame" : "ny_premium_frame").resizable().scaledToFit().accessibilityHidden(true) }
+        } else { standard }
+    }
+
+    private var standard: some View {
         switch tier {
         case .vip:
             VipAvatarFrame(size: size) { diameter in
@@ -379,6 +390,7 @@ extension VipProfileHero where Footer == EmptyView {
 /// VIP Premium offer on the Premium screen. The button exists only when the App Store returned
 /// a price and the server confirmed it can grant VIP; otherwise an explanation is shown.
 struct VipPremiumCard: View {
+    @Environment(\.winter) private var winter
     let isActive: Bool
     let price: String?
     let isSignedIn: Bool
@@ -398,10 +410,17 @@ struct VipPremiumCard: View {
             header
             VStack(alignment: .leading, spacing: 16) {
                 quotas
-                Text(VipL10n.text("vipPerks"))
-                    .font(.subheadline)
-                    .foregroundStyle(Color(hex: 0xEDE7FB))
-                    .fixedSize(horizontal: false, vertical: true)
+                if winter {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14) { winterPerks }
+                        VStack(alignment: .leading, spacing: 8) { winterPerks }
+                    }.font(.footnote).foregroundStyle(Winter.cream)
+                } else {
+                    Text(VipL10n.text("vipPerks"))
+                        .font(.subheadline)
+                        .foregroundStyle(Color(hex: 0xEDE7FB))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Rectangle().fill(Color(hex: 0x534E78)).frame(height: 1).accessibilityHidden(true)
                 purchaseArea
             }
@@ -410,7 +429,7 @@ struct VipPremiumCard: View {
             .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Color(hex: 0x242043), VipStyle.night, Color(hex: 0x0D1F32)],
+        .background(LinearGradient(colors: winter ? [Winter.pine, Winter.navy] : [Color(hex: 0x242043), VipStyle.night, Color(hex: 0x0D1F32)],
                                    startPoint: .top, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
@@ -422,7 +441,28 @@ struct VipPremiumCard: View {
         .accessibilityIdentifier("premium.vip.card")
     }
 
+    @ViewBuilder private var winterPerks: some View {
+        Label(WinterL10n.text("vipProfile"), systemImage: "person.crop.rectangle")
+        Label(WinterL10n.text("vipBadge"), systemImage: "rosette")
+        Label(WinterL10n.text("support"), systemImage: "bubble.left.and.bubble.right")
+    }
+
     @ViewBuilder private var header: some View {
+        if winter {
+            VStack(spacing: 10) {
+                WinterArtwork(name: "ny_vip_900").frame(height: 185)
+                    .overlay(LinearGradient(colors: [.clear, .clear, Winter.pine], startPoint: .top, endPoint: .bottom))
+                Text(WinterL10n.text("vipTitle")).font(Winter.title(25)).foregroundStyle(Winter.gold)
+                    .accessibilityAddTraits(.isHeader)
+                Text(WinterL10n.text("vipIntro")).font(.subheadline).foregroundStyle(Winter.cream)
+                    .padding(.horizontal, 16).padding(.bottom, 12)
+            }.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        } else {
+            classicHeader
+        }
+    }
+
+    private var classicHeader: some View {
         ViewThatFits(in: .horizontal) {
             if !dynamicTypeSize.isAccessibilitySize {
                 ZStack(alignment: .leading) {

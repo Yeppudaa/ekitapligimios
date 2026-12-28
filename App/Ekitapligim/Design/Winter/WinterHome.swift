@@ -92,7 +92,6 @@ struct WinterHomeSearch: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 11).padding(.bottom, 9)
         .background(Winter.sky)
-        .overlay(alignment: .bottom) { Rectangle().fill(Winter.edge.opacity(0.55)).frame(height: 0.75) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }

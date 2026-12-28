@@ -49,7 +49,7 @@ struct IyzicoCheckoutFlow: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.fullScreenCover(isPresented: Binding(get: { route != nil }, set: { if !$0 { dismiss() } })) {
+        content.membershipFlow(model).fullScreenCover(isPresented: Binding(get: { route != nil }, set: { if !$0 { dismiss() } })) {
             Group {
                 switch route {
                 case .form(let plan):
@@ -267,7 +267,8 @@ struct IyzicoBillingFormView: View {
     let onBack: () -> Void
     let onSubmit: ([IyzicoBillingField: String]) -> Void
 
-    @State private var values: [IyzicoBillingField: String] = [.country: IyzicoL10n.text("field.country.default")]
+    @State private var values: [IyzicoBillingField: String] = [:]
+    private var billingValues: [IyzicoBillingField: String] { IyzicoCheckoutPolicy.billingValues(values) }
     @FocusState private var focus: IyzicoBillingField?
 
     var body: some View {
@@ -279,7 +280,7 @@ struct IyzicoBillingFormView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             IyzicoPlanSummary(plan: plan)
                             VStack(alignment: .leading, spacing: 15) {
-                                steps(palette)
+                                IyzicoBillingSteps(recurring: false, palette: palette)
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(IyzicoL10n.text("form.title"))
                                         .font(.title3.weight(.bold))
@@ -329,30 +330,6 @@ struct IyzicoBillingFormView: View {
         .accessibilityIdentifier("iyzico.form")
     }
 
-    private func steps(_ palette: IyzicoPalette) -> some View {
-        HStack(spacing: 9) {
-            step("1", IyzicoL10n.text("form.step1"), active: true, palette: palette)
-            Rectangle().fill(palette.line).frame(width: 16, height: 1).accessibilityHidden(true)
-            step("2", IyzicoL10n.text("form.step2"), active: false, palette: palette)
-        }
-    }
-
-    private func step(_ number: String, _ title: String, active: Bool, palette: IyzicoPalette) -> some View {
-        HStack(spacing: 6) {
-            Text(number)
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(active ? .white : palette.muted)
-                .frame(width: 24, height: 24)
-                .background(active ? IyzicoPalette.navy : palette.field, in: Circle())
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(active ? palette.ink : palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
     @ViewBuilder private func fields(_ palette: IyzicoPalette) -> some View {
         VStack(spacing: 9) {
             ViewThatFits(in: .horizontal) {
@@ -375,8 +352,6 @@ struct IyzicoBillingFormView: View {
                     field(.city, palette)
                 }
             }
-            field(.country, palette)
-            field(.address, palette)
         }
     }
 
@@ -405,7 +380,7 @@ struct IyzicoBillingFormView: View {
                 .keyboardType(spec == .phone ? .phonePad : .default)
                 .textInputAutocapitalization(spec == .phone ? .never : .words)
                 .autocorrectionDisabled()
-                .submitLabel(spec == .address ? .done : .next)
+                .submitLabel(spec == .city ? .done : .next)
                 .focused($focus, equals: spec)
                 .onSubmit { advance(from: spec) }
                 .disabled(busy)
@@ -427,7 +402,7 @@ struct IyzicoBillingFormView: View {
     }
 
     private func advance(from spec: IyzicoBillingField) {
-        let all = IyzicoBillingField.allCases
+        let all: [IyzicoBillingField] = [.name, .surname, .phone, .city]
         guard let index = all.firstIndex(of: spec), index + 1 < all.count else { focus = nil; return }
         focus = all[index + 1]
     }
@@ -466,11 +441,11 @@ struct IyzicoBillingFormView: View {
             IyzicoPrimaryButton(
                 title: busy ? IyzicoL10n.text("checkout.preparing") : IyzicoCheckoutPolicy.payTitle(plan.amountMinor),
                 systemImage: "lock.fill", busy: busy,
-                enabled: IyzicoCheckoutPolicy.isComplete(values), palette: palette,
+                enabled: IyzicoCheckoutPolicy.isComplete(billingValues), palette: palette,
                 accessibilityID: "iyzico.form.submit"
             ) {
                 focus = nil
-                onSubmit(values)
+                onSubmit(billingValues)
             }
             if focus == nil {
                 IyzicoPaymentMarks(palette: palette)
@@ -533,7 +508,36 @@ struct IyzicoPaymentMarks: View {
     }
 }
 
-private struct IyzicoPlanSummary: View {
+struct IyzicoBillingSteps: View {
+    let recurring: Bool
+    let palette: IyzicoPalette
+
+    var body: some View {
+        HStack(spacing: 9) {
+            step("1", IyzicoL10n.text(recurring ? "member.billing" : "form.step1"), active: true, palette: palette)
+            Rectangle().fill(palette.line).frame(width: 16, height: 1).accessibilityHidden(true)
+            step("2", IyzicoL10n.text("form.step2"), active: false, palette: palette)
+        }
+    }
+
+    private func step(_ number: String, _ title: String, active: Bool, palette: IyzicoPalette) -> some View {
+        HStack(spacing: 6) {
+            Text(number)
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(active ? .white : palette.muted)
+                .frame(width: 24, height: 24)
+                .background(active ? IyzicoPalette.navy : palette.field, in: Circle())
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(active ? palette.ink : palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct IyzicoPlanSummary: View {
     let plan: IyzicoPlan
 
     var body: some View {
@@ -575,7 +579,7 @@ private struct IyzicoPlanSummary: View {
                 }
             }
             Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1)
-            Label(IyzicoL10n.text("form.oneTime"), systemImage: "checkmark.shield")
+            Label(IyzicoL10n.text(plan.isSubscription ? "member.secure" : "form.oneTime"), systemImage: "checkmark.shield")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(IyzicoPalette.lightInk)
         }
@@ -597,7 +601,7 @@ private struct IyzicoPlanSummary: View {
     private func total(_ alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 2) {
             Text(IyzicoCheckoutPolicy.lira(plan.amountMinor)).font(.title2.weight(.bold)).foregroundStyle(IyzicoPalette.gold)
-            Text(IyzicoL10n.text("form.total")).font(.caption).foregroundStyle(IyzicoPalette.lightInk)
+            Text(IyzicoL10n.text(plan.isSubscription ? "member.amount" : "form.total")).font(.caption).foregroundStyle(IyzicoPalette.lightInk)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -606,6 +610,7 @@ private struct IyzicoPlanSummary: View {
 // MARK: - iyzico page
 
 struct IyzicoPaymentPageView: View {
+    var form: MembershipForm? = nil
     let url: URL
     let endpoint: URL
     let failed: Bool
@@ -627,7 +632,7 @@ struct IyzicoPaymentPageView: View {
                 if failed {
                     providerStatus(palette, failed: true)
                 } else {
-                    IyzicoWebView(url: url, endpoint: endpoint, onVisible: { visible = true },
+                    IyzicoWebView(form: form, url: url, endpoint: endpoint, onVisible: { visible = true },
                                   onReturn: onReturn, onError: onError)
                         .accessibilityHidden(!visible)
                     if !visible { providerStatus(palette, failed: false) }
@@ -678,6 +683,7 @@ struct IyzicoPaymentPageView: View {
 /// iyzico's hosted page. Only HTTPS loads; our own host may only show the iyzico callback, and the
 /// result path closes the page. Card data stays inside iyzico's page and a non-persistent store.
 struct IyzicoWebView: UIViewRepresentable {
+    var form: MembershipForm? = nil
     let url: URL
     let endpoint: URL
     let onVisible: () -> Void
@@ -696,7 +702,11 @@ struct IyzicoWebView: UIViewRepresentable {
         view.allowsLinkPreview = false
         view.isOpaque = false
         view.backgroundColor = .clear
-        view.load(URLRequest(url: url))
+        if let form {
+            view.loadHTMLString(form.html, baseURL: endpoint)
+        } else {
+            view.load(URLRequest(url: url))
+        }
         return view
     }
 
@@ -716,11 +726,25 @@ struct IyzicoWebView: UIViewRepresentable {
 
         init(_ parent: IyzicoWebView) { self.parent = parent }
 
+        private func policy(_ url: URL, main: Bool) -> IyzicoCheckoutPolicy.NavigationDecision {
+            if parent.form != nil {
+                return MembershipForm.navigation(to: url, endpoint: parent.endpoint, main: main)
+            }
+            return IyzicoCheckoutPolicy.navigation(to: url, endpoint: parent.endpoint, isMainFrame: main)
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard parent.form != nil, let url = webView.url, url.host == parent.endpoint.host,
+                  ["/abonelik-ve-odemeler/donus", "/abonelik-ve-odemeler/donus/"].contains(url.path)
+            else { return }
+            completeReturn()
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let target = navigationAction.request.url else { return decisionHandler(.cancel) }
             let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
-            switch IyzicoCheckoutPolicy.navigation(to: target, endpoint: parent.endpoint, isMainFrame: mainFrame) {
+            switch policy(target, main: mainFrame) {
             case .allow:
                 if navigationAction.targetFrame == nil {
                     // A bank page asking for a new window opens in this one.
@@ -739,8 +763,7 @@ struct IyzicoWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                      decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
             if let target = navigationResponse.response.url,
-               IyzicoCheckoutPolicy.navigation(to: target, endpoint: parent.endpoint,
-                                              isMainFrame: navigationResponse.isForMainFrame) == .returned {
+               policy(target, main: navigationResponse.isForMainFrame) == .returned {
                 decisionHandler(.cancel)
                 completeReturn()
                 return
@@ -773,7 +796,7 @@ struct IyzicoWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let target = navigationAction.request.url,
-               IyzicoCheckoutPolicy.navigation(to: target, endpoint: parent.endpoint, isMainFrame: true) == .allow {
+               policy(target, main: true) == .allow {
                 webView.load(navigationAction.request)
             }
             return nil

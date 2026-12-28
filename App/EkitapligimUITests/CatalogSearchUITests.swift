@@ -68,6 +68,7 @@ final class CatalogSearchUITests: XCTestCase {
         app.launchEnvironment["MODERN_PARITY_LARGE_TEXT"] = largeText ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_GUEST"] = "1"
         app.launchEnvironment["MODERN_PARITY_PLAY_AUDIO"] = "0"
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = "0"
         app.launch()
         XCTAssertTrue(app.otherElements["modern-parity-ready"].waitForExistence(timeout: 12))
         return app

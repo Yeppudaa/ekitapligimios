@@ -197,7 +197,7 @@ struct AIAssistantLauncher: View {
 
     private func launcherLabel(expanded: Bool) -> some View {
         HStack(spacing: 9) {
-            if winter { WinterEmblem() }
+            if winter { Image("ny_assistant_avatar").resizable().scaledToFit().frame(width: 38, height: 38).background(.white, in: Circle()) }
             else { AIEmblem(size: 38) }
             if expanded {
                 VStack(alignment: .leading, spacing: 0) {

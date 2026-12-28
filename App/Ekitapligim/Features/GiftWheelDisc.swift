@@ -15,6 +15,7 @@ enum GiftWheelPalette {
 
 /// Native vector drawing at the Android reference's 560-unit geometry. Rim, hub and pointer stay fixed.
 struct GiftWheelDisc: View {
+    @Environment(\.winter) private var winter
     let rotation: Double
     let segments: [GiftWheelSegmentDTO]
     var body: some View {
@@ -28,8 +29,8 @@ struct GiftWheelDisc: View {
             context.stroke(circle(278), with: .color(GiftWheelPalette.color(0xD6C8DF)), style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
             context.fill(circle(270, center: CGPoint(x: 280, y: 304)), with: .radialGradient(
                 Gradient(colors: [GiftWheelPalette.violet.opacity(0.14), .clear]), center: CGPoint(x: 280, y: 304), startRadius: 210, endRadius: 270))
-            fill(258, 0xDCC8EC)
-            context.fill(circle(253), with: .linearGradient(Gradient(colors: [0xC1A0E3, 0x7A5798, 0x422254, 0xB58CCE].map(GiftWheelPalette.color)),
+            fill(258, winter ? 0xFFDB83 : 0xDCC8EC)
+            context.fill(circle(253), with: .linearGradient(Gradient(colors: (winter ? [0xF6BA46, 0xC39347, 0x855523, 0xE5B044] : [0xC1A0E3, 0x7A5798, 0x422254, 0xB58CCE]).map(GiftWheelPalette.color)),
                 startPoint: CGPoint(x: 45, y: 35), endPoint: CGPoint(x: 510, y: 530)))
             for i in 0..<96 {
                 let angle = Double(i) * 2 * .pi / 96

@@ -27,6 +27,7 @@ struct BookDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.winter) private var winter
+    @State private var snowRunning = true
     @Environment(\.winterMenu) private var winterMenu
     let bookID: Int
 
@@ -190,7 +191,7 @@ struct BookDetailView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 if winter {
-                    WinterBookHero(book: book, width: heroCardWidth, source: readerOpeningSource, paused: showingReader) {
+                    WinterBookHero(book: book, width: heroCardWidth, source: readerOpeningSource, paused: showingReader, running: snowRunning) {
                         primaryActions(book)
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { heroCardWidth = $0 }
@@ -1158,13 +1159,19 @@ struct BookDetailView: View {
             Button { dismiss() } label: { winterToolbarIcon("arrow.backward", highlighted: true) }
                 .buttonStyle(.plain).accessibilityLabel(L10n.commonBack)
                 .accessibilityIdentifier("book.detail.back")
-            if book != nil && winterMenu != nil && heroCardWidth < 340 {
-                WinterEmblem()
+            if book != nil && winterMenu != nil && heroCardWidth < 420 {
+                if heroCardWidth >= 344 { WinterEmblem() }
             } else {
                 WinterLogo().frame(maxWidth: 155)
             }
             Spacer(minLength: 0)
             if let book {
+                Button { snowRunning.toggle() } label: {
+                    winterToolbarIcon("snowflake", highlighted: snowRunning)
+                        .overlay { if !snowRunning { Capsule().fill(Winter.gold).frame(width: 2, height: 25).rotationEffect(.degrees(45)) } }
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("winter.snow")
+                .accessibilityLabel(WinterL10n.text(snowRunning ? "pause" : "play"))
                 shelfButton
                 favoriteButton
                 shareButton(book)
