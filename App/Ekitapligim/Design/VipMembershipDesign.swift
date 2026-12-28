@@ -142,7 +142,7 @@ struct MembershipAvatar: View {
         } else { standard }
     }
 
-    private var standard: some View {
+    @ViewBuilder private var standard: some View {
         switch tier {
         case .vip:
             VipAvatarFrame(size: size) { diameter in
