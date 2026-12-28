@@ -180,15 +180,8 @@ private struct MembershipInvoice: View {
     var body: some View {
         let plan = quote.plan
         let price = IyzicoCheckoutPolicy.payAmount(plan.amountMinor)
-        VStack(alignment: .leading, spacing: 8) {
-            Text(IyzicoL10n.text("form.summary")).foregroundStyle(Winter.gold)
-            Text(plan.displayTitle).font(Winter.title(25))
-            Text(memberText("secure")).font(.subheadline)
-            Text(memberText("amount"))
-            Text(IyzicoCheckoutPolicy.lira(plan.amountMinor)).font(.title.bold())
-        }
-        .foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading).padding(20)
-        .background(Winter.sky, in: RoundedRectangle(cornerRadius: 18))
+        IyzicoPlanSummary(plan: plan).clipShape(RoundedRectangle(cornerRadius: 18))
+        if !quote.needsStop { IyzicoBillingSteps(recurring: true, palette: .current(.light)) }
         Text(memberText(quote.from == nil ? "begin" : "upgrade")).font(.title2.bold())
         if quote.needsStop, let current = quote.from {
             Text(memberText("immediate")).bold()
@@ -206,7 +199,6 @@ private struct MembershipInvoice: View {
             } else {
                 Text(memberText("beginBody"))
             }
-            Text(memberText("billing")).font(.headline)
             ForEach([IyzicoBillingField.name, .surname, .phone, .city], id: \.self) { field in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(IyzicoL10n.text("field." + field.rawValue)).font(.subheadline.bold())

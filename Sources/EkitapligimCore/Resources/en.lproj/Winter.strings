@@ -85,6 +85,10 @@
 "faq4" = "Is there a download limit on Lifetime Premium?";
 "faq5" = "Yes. Lifetime Premium never expires. Check the daily download allowance on the plan card.";
 "faq6" = "Does my membership renew automatically?";
-"faq7" = "Monthly, quarterly, six-month and annual plans renew at the end of each term until you turn off renewal in Subscriptions and payments. Lifetime Premium and VIP Supporter are single payments.";
+"faq7" = "Monthly, quarterly, six-month and annual plans renew at the end of each term until you turn off renewal in Subscriptions and payments. Lifetime Premium and VIP Supporter are single payments. Manage your App Store subscription under Subscriptions in the App Store.";
 "faq8" = "How does it differ from standard membership?";
 "faq9" = "Premium lets you download more books and listen to Premium audiobooks. Waiting times, profile features and download limits vary by plan.";
+"vipTitle" = "VIP Supporter Membership";
+"vipIntro" = "Choose the books you want to see on the shelves and help the library grow.";
+"vipProfile" = "Special supporter profile";
+"vipBadge" = "VIP member badge";

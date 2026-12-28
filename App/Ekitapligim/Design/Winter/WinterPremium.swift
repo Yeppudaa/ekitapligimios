@@ -132,7 +132,6 @@ struct WinterPremiumGuide: View {
             ForEach(0..<5, id: \.self) { i in
                 DisclosureGroup(WinterL10n.text("faq\(2 * i)")) {
                     Text(WinterL10n.text("faq\(2 * i + 1)")).font(.subheadline).padding(.top, 10)
-                    if i == 3 { Text(IyzicoL10n.text("legal.payments")).font(.subheadline) }
                 }.frame(minHeight: 44)
                 Divider()
             }

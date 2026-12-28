@@ -85,6 +85,10 @@
 "faq4" = "Sınırsız Premium’da indirme sınırı var mı?";
 "faq5" = "Evet. Sınırsız Premium’da üyelik süren dolmaz. Günlük indirme hakkını plan kartında görebilirsin.";
 "faq6" = "Üyeliğim otomatik yenilenir mi?";
-"faq7" = "1, 3 ve 6 aylık planlarla yıllık plan, yenilemeyi kapatana kadar seçtiğin süre sonunda otomatik yenilenir. Yenilemeyi Abonelik ve ödemeler sayfasından kapatabilirsin. Sınırsız Premium ve VIP Destekçi için yalnızca bir kez ödeme yaparsın.";
+"faq7" = "1, 3 ve 6 aylık planlarla yıllık plan, yenilemeyi kapatana kadar seçtiğin süre sonunda otomatik yenilenir. Yenilemeyi Abonelik ve ödemeler sayfasından kapatabilirsin. Sınırsız Premium ve VIP Destekçi için yalnızca bir kez ödeme yaparsın. App Store aboneliğini App Store’daki Abonelikler bölümünden yönetebilirsin.";
 "faq8" = "Standart üyelikten farkı ne?";
 "faq9" = "Premium ile daha fazla kitap indirebilir ve Premium sesli kitapları dinleyebilirsin. Bekleme süresi, profil özellikleri ve indirme hakları planına göre değişir.";
+"vipTitle" = "VIP Destekçi Üyeliği";
+"vipIntro" = "Raflarda görmek istediğin kitapları seç. Kütüphanenin büyümesinde senin de imzan olsun.";
+"vipProfile" = "Özel destekçi profili";
+"vipBadge" = "VIP üye rozeti";
