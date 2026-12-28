@@ -39,6 +39,7 @@ struct AIAssistantDestination: View {
 
 @MainActor
 struct AIAssistantView: View {
+    @Environment(\.winter) private var winter
     @EnvironmentObject private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -214,6 +215,11 @@ struct AIAssistantView: View {
     }
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 22) {
+            if winter {
+                WinterScene(art: "ny_pusula_960", kicker: AIL10n.text("title"),
+                            title: WinterL10n.text("assistantLead"), accent: WinterL10n.text("assistantEnd"),
+                            subtitle: AIL10n.text("welcomeMessage")) { EmptyView() }.padding(.horizontal, 14)
+            } else {
             VStack(spacing: 12) {
                 AIEmblem(size: 92)
                     .shadow(color: AIStyle.blue.opacity(0.14), radius: 18, y: 8)
@@ -230,6 +236,7 @@ struct AIAssistantView: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 24)
             .padding(.top, 12)
+            }
             ScrollView(.horizontal) {
                 HStack(spacing: 9) { suggestionButtons }
             }

@@ -5,13 +5,14 @@ final class EkitapligimUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launchApp() -> XCUIApplication {
+    private func launchApp(winter: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
             "-modern-parity-ui-fixture",
             "-AppleLanguages", "(tr)",
             "-AppleLocale", "tr_TR"
         ]
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = winter ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_SCREEN"] = "home"
         app.launchEnvironment["MODERN_PARITY_GUEST"] = "1"
         app.launchEnvironment["MODERN_PARITY_PLAY_AUDIO"] = "0"
@@ -152,15 +153,18 @@ final class EkitapligimUITests: XCTestCase {
     }
 
     func testCaptureAppStoreScreenshots() throws {
-        let app = launchApp()
+        let app = launchApp(winter: true)
         XCTAssertTrue(app.buttons["Menü"].waitForExistence(timeout: 15))
         sleep(8)
         keepScreenshot(named: "01-home")
 
-        let catalogTab = app.buttons["primary-tab-catalog"]
+        let catalogTab = app.buttons["primary-tab-library"]
         XCTAssertTrue(catalogTab.waitForExistence(timeout: 10))
         // The left half of the tab should respond even outside the icon and text.
         catalogTab.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        let catalogLink = app.buttons["winter.route.catalog"]
+        XCTAssertTrue(catalogLink.waitForExistence(timeout: 8))
+        catalogLink.tap()
         XCTAssertTrue(app.scrollViews["catalog.scroll"].waitForExistence(timeout: 15))
         XCTAssertTrue(catalogTab.isSelected)
         sleep(4)
@@ -215,6 +219,14 @@ final class EkitapligimUITests: XCTestCase {
     }
 
     private func selectPrimaryDestination(_ app: XCUIApplication, titled title: String) {
+        if let destination = ["Gündem": "book-agenda", "Akış": "live-activity"][title],
+           app.buttons["primary-tab-community"].exists {
+            app.buttons["primary-tab-community"].tap()
+            let item = app.buttons["winter.route." + destination]
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            item.tap()
+            return
+        }
         let identifiers = [
             "Ana sayfa": "primary-tab-home",
             "Kitaplar": "primary-tab-catalog",

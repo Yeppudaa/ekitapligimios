@@ -1,6 +1,6 @@
 workflows:
   ios-testflight-current:
-    name: Ekitapligim iOS TestFlight 1.1.5
+    name: Ekitapligim iOS TestFlight 1.1.7
     max_build_duration: 90
     instance_type: mac_mini_m2
     triggering:

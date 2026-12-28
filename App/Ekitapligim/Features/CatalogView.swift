@@ -27,6 +27,10 @@ struct CatalogView: View {
     @State private var loadGeneration = UUID()
     @State private var loadedRequest: CatalogRequestIdentity?
     @State private var showingFilters = false
+    @State private var preview: BookDTO?
+    @State private var pendingBook: String?
+    @State private var detailID: String?
+    @State private var pickingCategory = false
     @State private var errorMessage: String?
     @State private var retryResetsResults = true
     @AppStorage("catalog.displayMode") private var displayModeRawValue = CatalogDisplayMode.grid.rawValue
@@ -66,8 +70,10 @@ struct CatalogView: View {
                 else { EKitapligimPageBackground() }
                 ScrollView {
                     LazyVStack(spacing: 18) {
-                        catalogHero
-                        categoryChips
+                        if winter { winterHeader } else {
+                            catalogHero
+                            categoryChips
+                        }
                         if isLoading || isRefreshing {
                             ProgressView()
                                 .tint(EKitapligimPalette.teal)
@@ -138,6 +144,27 @@ struct CatalogView: View {
                     Task { await load(reset: true) }
                 }
             }
+            .navigationDestination(item: $detailID) { id in BookDetailDestination(bookIDString: id) }
+            .fullScreenCover(item: $preview, onDismiss: {
+                detailID = pendingBook
+                pendingBook = nil
+            }) { book in
+                WinterBookPreview(book: book, close: { preview = nil }) { pendingBook = book.id; preview = nil }
+            }
+            .sheet(isPresented: $pickingCategory) {
+                NavigationStack {
+                    ScrollView {
+                        WinterCategories(categories: categories, selected: Binding(get: { filters.categoryID }, set: { id in
+                            filters.categoryID = id
+                            pickingCategory = false
+                            Task { await load(reset: true) }
+                        })).padding(14)
+                    }
+                    .navigationTitle(WinterL10n.text("allGenres"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.commonClose) { pickingCategory = false } } }
+                }
+            }
             .sheet(isPresented: $showingFilters) {
                 CatalogFiltersView(filters: filters, categories: categories) { updated in
                     filters = updated
@@ -145,6 +172,41 @@ struct CatalogView: View {
                     Task { await load(reset: true) }
                 }
             }
+    }
+
+    private var winterHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "bookmark.fill").foregroundStyle(Winter.gold)
+                Text(filters.categoryID.isEmpty ? WinterL10n.text("allBooks") : selectedCategoryTitle)
+                    .font(Winter.title(20)).fixedSize(horizontal: false, vertical: true)
+                Text(formattedTotalBooks).font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack { catalogControls }
+                VStack(alignment: .leading) { catalogControls }
+            }
+        }
+        .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background { WinterArtwork(name: "ny_kalem_990").overlay(Winter.night.opacity(0.59)) }
+        .clipShape(RoundedRectangle(cornerRadius: 18)).padding(.top, 10)
+        .accessibilityIdentifier("catalog.scenicHero")
+    }
+
+    @ViewBuilder private var catalogControls: some View {
+        Button { pickingCategory = true } label: {
+            Label(WinterL10n.text("genres"), systemImage: "square.grid.2x2")
+                .font(Winter.sans(13, bold: true)).padding(.horizontal, 10).frame(minHeight: 44)
+                .foregroundStyle(Winter.navy).background(Winter.gold, in: RoundedRectangle(cornerRadius: 11))
+        }.buttonStyle(.plain).accessibilityIdentifier("catalog.categories")
+        Picker(L10n.catalogFilterOrder, selection: Binding(get: { filters.order }, set: { value in
+            filters.order = value
+            Task { await load(reset: true) }
+        })) {
+            Text(L10n.catalogOrderLatest).tag("latest")
+            Text(L10n.catalogOrderPopular).tag("popular")
+            Text(L10n.catalogOrderRated).tag("rated")
+        }.pickerStyle(.menu).tint(.white).frame(minHeight: 44)
     }
 
     private var catalogHero: some View {
@@ -409,6 +471,17 @@ struct CatalogView: View {
                 NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookRow(book: book) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("catalog.book.\(book.id)")
+                    .overlay(alignment: .topTrailing) {
+                        if winter {
+                            Button { preview = book } label: {
+                                Image(systemName: "eye.fill").foregroundStyle(Winter.navy)
+                                    .frame(width: 34, height: 34).background(.white, in: Circle())
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).accessibilityLabel(WinterL10n.text("quick"))
+                            .accessibilityIdentifier("winter.preview." + book.id)
+                        }
+                    }
             }
         case .grid:
             LazyVGrid(
@@ -419,6 +492,17 @@ struct CatalogView: View {
                     NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookGridItem(book: book) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("catalog.book.\(book.id)")
+                    .overlay(alignment: .topTrailing) {
+                        if winter {
+                            Button { preview = book } label: {
+                                Image(systemName: "eye.fill").foregroundStyle(Winter.navy)
+                                    .frame(width: 34, height: 34).background(.white, in: Circle())
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).accessibilityLabel(WinterL10n.text("quick"))
+                            .accessibilityIdentifier("winter.preview." + book.id)
+                        }
+                    }
                 }
             }
         }
@@ -616,6 +700,7 @@ private struct CatalogRequestIdentity: Equatable {
 
 @MainActor
 private struct CatalogFiltersView: View {
+    @Environment(\.winter) private var winter
     @State private var filters: CatalogFilters
     let categories: [ForumDTO]
     let apply: (CatalogFilters) -> Void
@@ -637,6 +722,9 @@ private struct CatalogFiltersView: View {
                         .textInputAutocapitalization(.never)
                 }
                 Section(L10n.catalogFilterCategory) {
+                    if winter {
+                        WinterCategories(categories: categories, selected: $filters.categoryID)
+                    } else {
                     Picker(L10n.catalogFilterCategory, selection: $filters.categoryID) {
                         Text(L10n.catalogFilterAllCategories).tag("")
                         ForEach(categories) { forum in
@@ -644,6 +732,7 @@ private struct CatalogFiltersView: View {
                         }
                     }
                 }
+                    }
                 Section(L10n.catalogFilterOrder) {
                     Picker(L10n.catalogFilterOrder, selection: $filters.order) {
                         Text(L10n.catalogOrderLatest).tag("latest")
@@ -882,7 +971,7 @@ private struct CatalogBookCover: View {
 }
 
 @MainActor
-private struct BookCover: View {
+struct BookCover: View {
     let book: BookDTO
 
     var body: some View {

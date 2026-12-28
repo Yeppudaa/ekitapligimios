@@ -15,7 +15,13 @@ struct ModernHeroView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        if winter, let art = Winter.backdrop(artwork) {
+        if winter && artwork == "agenda_reader_community" {
+            WinterScene(art: "ny_tramvay_1080", kicker: eyebrow, title: title, subtitle: subtitle, height: 170) {
+                if let actionTitle, let action {
+                    Button(action: action) { WinterPill(text: actionTitle, icon: "pencil") }.buttonStyle(.plain)
+                }
+            }
+        } else if winter, let art = Winter.backdrop(artwork) {
             WinterCard(artwork: art, eyebrow: art == "ny_kedili" ? nil : eyebrow,
                        title: title, subtitle: subtitle, minHeight: minHeight) {
                 if let actionTitle, let action {

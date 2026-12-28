@@ -5,11 +5,16 @@ import EkitapligimCore
 /// Publishes the card (iyzico) checkout state to SwiftUI. All rules live in `IyzicoCheckoutController`.
 @MainActor final class IyzicoCheckoutModel: ObservableObject {
     @Published private(set) var state = IyzicoCheckoutState()
+    @Published var consentPlan: IyzicoPlan?
+    @Published private(set) var membership = MembershipState()
+    let subscriptions: IyzicoMembershipController
     let controller: IyzicoCheckoutController
     private var pollTask: Task<Void, Never>?
 
     init(service: any IyzicoCheckoutServing, membershipChanged: @escaping @MainActor (_ vip: Bool) async -> Bool) {
         controller = IyzicoCheckoutController(service: service, membershipChanged: membershipChanged)
+        subscriptions = IyzicoMembershipController(service: service) { await membershipChanged(false) }
+        subscriptions.didChange = { [weak self] state in self?.membership = state }
         controller.didChange = { [weak self] state in self?.state = state }
     }
 
@@ -17,12 +22,14 @@ import EkitapligimCore
 
     /// The invoice form, iyzico page or a result sheet is on screen.
     var hasActiveFlow: Bool {
-        state.openedOrder != nil || state.resultReference != nil || state.draftPlanID != nil
+        membership.screen != nil || state.openedOrder != nil || state.resultReference != nil || state.draftPlanID != nil
     }
     var isGuest: Bool { controller.isGuest }
 
     func activate(account: String?) {
         guard controller.account != account else { return }
+        consentPlan = nil
+        subscriptions.activate(account: account)
         controller.activate(account: account)
         if pollTask != nil { startPolling() }
     }

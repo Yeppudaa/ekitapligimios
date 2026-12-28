@@ -86,7 +86,7 @@ struct AudioBooksView: View {
         }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if winter {
-                    WinterArtwork(name: "ny_kitaplik", focus: 1)
+                    WinterArtwork(name: "ny_ses_1120", focus: 1)
                         .overlay(LinearGradient(colors: [Winter.navy.opacity(0.95), Winter.night.opacity(0.55)],
                                                 startPoint: .leading, endPoint: .trailing))
                 } else {

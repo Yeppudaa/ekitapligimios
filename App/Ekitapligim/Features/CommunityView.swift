@@ -202,6 +202,7 @@ struct CommunityView: View {
 
 /// Shared literary treatment uses the exact Android/site artwork and native actions.
 struct CommunityLiteraryHero: View {
+    @Environment(\.winter) private var winter
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var dynamicType
     let artwork: String
@@ -219,7 +220,13 @@ struct CommunityLiteraryHero: View {
 
     var body: some View {
         Group {
-            if artworkBehindCopy {
+            if winter {
+                let requests = artwork == "requests_wishlist_mobile"
+                WinterScene(art: requests ? "ny_posta_960" : "ny_istanbul_1080", kicker: eyebrow,
+                            title: title, accent: emphasis, subtitle: subtitle, pictureFirst: requests) {
+                    Button(action: action) { WinterPill(text: actionTitle, arrow: true) }.buttonStyle(.plain)
+                }
+            } else if artworkBehindCopy {
                 HStack {
                     copy.frame(maxWidth: 500, alignment: .leading)
                     Spacer(minLength: 0)

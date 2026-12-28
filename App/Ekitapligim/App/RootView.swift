@@ -6,6 +6,8 @@ import EkitapligimCore
 struct RootView: View {
     @EnvironmentObject private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.winter) private var winter
+    @State private var group: WinterDestination?
     @State private var isMenuPresented = false
     @State private var assistantHidden = false
     @State private var assistantCollapsed = true
@@ -26,7 +28,15 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             tabs
+                .accessibilityHidden(group != nil)
             drawer
+            if winter, let group {
+                WinterDestinationMenu(menu: group, assistantAvailable: container.assistantModel.bootstrap?.enabled != false) { route in
+                    self.group = nil
+                    container.open(route: route)
+                } close: { self.group = nil }
+                .zIndex(3)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The shell owns keyboard avoidance once. Descendant scroll views receive its safe inset;
@@ -38,7 +48,9 @@ struct RootView: View {
                 .accessibilityHidden(true)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onChange(of: winter) { _, _ in group = nil }
         .onChange(of: container.selectedTab) { _, _ in
+            group = nil
             if !container.isCatalogSearchPresented { dismissKeyboard() }
         }
         .onChange(of: container.isForumPresented) { _, _ in dismissKeyboard() }
@@ -128,7 +140,8 @@ struct RootView: View {
                     if container.presentedRoute == nil, let controller = container.audioPlayback {
                         AudioMiniPlayerView(controller: controller) { container.open(route: .audioPlayer) }
                     }
-                    PrimaryTabBar(selection: $container.selectedTab, profileBadgeCount: container.totalUnread)
+                    PrimaryTabBar(selection: $container.selectedTab, profileBadgeCount: container.totalUnread,
+                                  signedIn: container.isSignedIn, openGroup: { group = $0 })
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("shell.primary-tabs")
                 }

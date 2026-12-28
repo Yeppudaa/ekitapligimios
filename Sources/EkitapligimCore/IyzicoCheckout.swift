@@ -131,6 +131,10 @@ public enum IyzicoCheckoutError: Error, Equatable, Sendable {
                 if let message, !message.isEmpty { return message }
                 return IyzicoL10n.text("error.buyer")
             case "price_changed", "order_changed", "plan_unavailable": return IyzicoL10n.text("error.planChanged")
+            case "upgrade_changed", "membership_changed": return IyzicoL10n.text("member.changed")
+            case "subscription_exists": return IyzicoL10n.text("member.blocked")
+            case "renewal_unconfirmed": return IyzicoL10n.text("member.unconfirmed")
+            case "consent_required": return IyzicoL10n.text("member.consent")
             case "payment_unresolved": return IyzicoL10n.text("error.unresolved")
             case "checkout_unavailable", "initialize_failed": return IyzicoL10n.text("error.unavailable")
             default: return IyzicoL10n.text("error.generic")

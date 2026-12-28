@@ -124,6 +124,7 @@ struct VipAvatarFrame<Content: View>: View {
 
 /// Avatar for community lists: VIP octagon, Premium gold ring or the plain circle.
 struct MembershipAvatar: View {
+    @Environment(\.winter) private var winter
     let tier: MembershipTier
     let urlString: String?
     let username: String
@@ -132,6 +133,16 @@ struct MembershipAvatar: View {
     var foreground: Color = EKitapligimPalette.teal
 
     var body: some View {
+        if winter && tier != .member {
+            EKAvatar(urlString: urlString, username: username, size: size * 0.76,
+                     background: background, foreground: foreground)
+                .clipShape(Circle())
+                .frame(width: size, height: size)
+                .overlay { Image(tier == .vip ? "ny_vip_frame" : "ny_premium_frame").resizable().scaledToFit().accessibilityHidden(true) }
+        } else { standard }
+    }
+
+    private var standard: some View {
         switch tier {
         case .vip:
             VipAvatarFrame(size: size) { diameter in
@@ -379,6 +390,7 @@ extension VipProfileHero where Footer == EmptyView {
 /// VIP Premium offer on the Premium screen. The button exists only when the App Store returned
 /// a price and the server confirmed it can grant VIP; otherwise an explanation is shown.
 struct VipPremiumCard: View {
+    @Environment(\.winter) private var winter
     let isActive: Bool
     let price: String?
     let isSignedIn: Bool
@@ -426,7 +438,7 @@ struct VipPremiumCard: View {
         ViewThatFits(in: .horizontal) {
             if !dynamicTypeSize.isAccessibilitySize {
                 ZStack(alignment: .leading) {
-                    Image(VipStyle.artwork)
+                    Image(winter ? "ny_vip_900" : VipStyle.artwork)
                         .resizable()
                         .scaledToFill()
                         .frame(minWidth: 310, maxWidth: .infinity, minHeight: 190, maxHeight: 190)
@@ -443,7 +455,7 @@ struct VipPremiumCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
-                Image(VipStyle.artwork)
+                Image(winter ? "ny_vip_900" : VipStyle.artwork)
                     .resizable()
                     .scaledToFill()
                     .frame(maxWidth: .infinity, minHeight: 144, maxHeight: 144)

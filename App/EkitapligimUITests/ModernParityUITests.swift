@@ -32,6 +32,7 @@ final class ModernParityUITests: XCTestCase {
         app.launchEnvironment["MODERN_PARITY_DETAIL_TRACE"] = traceAudioDetail ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_CARD_SIZING"] = cardSizing ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_CATEGORY_FORUMS"] = categoryForums
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = "0"
         app.launch()
         XCTAssertTrue(app.otherElements["modern-parity-ready"].waitForExistence(timeout: 10), "The offline screen did not become ready: \(screen)")
         XCTAssertFalse(app.staticTexts["modern-parity-error"].exists)

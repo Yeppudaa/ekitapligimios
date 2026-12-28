@@ -15,6 +15,7 @@ enum DirectoryStyle {
 }
 
 struct DirectoryScenicHeader: View {
+    @Environment(\.winter) private var winter
     let kind: DirectoryKind
     let totalEntries: Int
     let totalBooks: Int
@@ -22,6 +23,16 @@ struct DirectoryScenicHeader: View {
     private var prefix: String { kind == .author ? "authors" : "publishers" }
 
     var body: some View {
+        if winter {
+            WinterScene(art: kind == .author ? "ny_yazarlar_960" : "ny_yayinevleri_960",
+                        kicker: EKitapligimFormat.count(totalEntries) + " • " + L10n.directoryBookCount(totalBooks),
+                        title: kind == .author ? L10n.directoryAuthorsTitle : L10n.directoryPublishersTitle,
+                        subtitle: DirectoryDesignL10n.text(prefix + ".subtitle"), pictureFirst: true) { EmptyView() }
+                .accessibilityIdentifier("directory.hero")
+        } else { standard }
+    }
+
+    private var standard: some View {
         VStack(alignment: .leading, spacing: 0) {
             GeometryReader { geometry in
                 Image(kind == .author ? "directory_authors_hero" : "directory_publishers_hero")

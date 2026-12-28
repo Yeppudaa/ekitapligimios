@@ -139,7 +139,7 @@ struct ModernParityUITestHost: View {
         case "login": LoginView()
         case "register": LoginView(initialMode: .register)
         case "chat": NavigationStack { ChatView(initialRoomID: "4") }
-        case "vip-review", "vip-card-review": NavigationStack { PremiumView() }
+        case "vip-review", "vip-card-review", "membership-review": NavigationStack { PremiumView() }
         case "audio", "audio-detail", "audio-library", "audio-player": audioContent
         default: Text("Unknown fixture screen").accessibilityIdentifier("modern-parity-error")
         }
@@ -201,6 +201,17 @@ private final class ModernParityProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         guard let url = request.url else { client?.urlProtocol(self, didFailWithError: URLError(.badURL)); return }
+        if ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] == "membership-review",
+           url.path == "/iyzico/mobil" || url.path == "/iyzico/mobil-abonelik" {
+            let payload: String
+            if url.path == "/iyzico/mobil" {
+                payload = #"{"plans":[{"id":1,"code":"aylik","title":"1 Aylık Premium","amount_minor":10000,"length_unit":"month","length_amount":1,"can_purchase":true},{"id":2,"code":"ucaylik","title":"3 Aylık Premium","amount_minor":24000,"length_unit":"month","length_amount":3,"can_purchase":true},{"id":3,"code":"altiaylik","title":"6 Aylık Premium","amount_minor":40000,"length_unit":"month","length_amount":6,"can_purchase":true},{"id":4,"code":"yillik","title":"1 Yıllık Premium","amount_minor":75000,"length_unit":"year","length_amount":1,"can_purchase":true},{"id":5,"code":"vip","title":"Sınırsız Premium","amount_minor":250000,"length_unit":"","length_amount":0,"can_purchase":true}],"order":null,"checkout_ready":true}"#
+            } else {
+                payload = #"{"current":null,"targets":[],"blocked":false,"membership":{"active":true,"title":"1 Aylık Premium","remaining":"21 gün"},"items":[{"id":23,"status":"ACTIVE","title":"1 Aylık Premium","label":"Yenileme açık","created":1797656400,"until":1800334800,"next":1800334800,"scheduled":0,"archive":false,"refresh":true,"card":true,"stop":true,"price":"100,00 ₺"}],"history":{"types":{"tumu":"Tümü"},"channels":{"tumu":"Tüm kaynaklar"},"filter":"tumu","channel":"tumu","page":1,"pages":1,"count":0,"rows":[],"active":[],"upcoming":[]}}"#
+            }
+            deliver(url: url, status: 200, headers: ["Content-Type": "application/json"], data: Data(payload.utf8))
+            return
+        }
         if url.path == "/iyzico/mobil", ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] == "vip-card-review",
            request.httpMethod == "GET" {
             let payload = #"{"plans":[{"id":6,"code":"vip_destekci","title":"VIP Destekçi Üyeliği","amount_minor":500000,"length_unit":"","length_amount":0,"can_purchase":true,"active":false,"ends_at":0}],"order":null,"checkout_ready":true}"#

@@ -4,6 +4,8 @@ import EkitapligimCore
 /// Profilim — mirrors the Android `ProfileScreen` layout section by section.
 @MainActor
 struct ProfileView: View {
+    @Environment(\.winter) private var winter
+    @State private var manage = false
     @EnvironmentObject private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -116,6 +118,29 @@ struct ProfileView: View {
                 }
 
                 ProfileHero(profile: profile, subscription: subscription)
+                ViewThatFits(in: .horizontal) {
+                    HStack { membershipButtons }
+                    VStack { membershipButtons }
+                }
+                .sheet(isPresented: $manage) {
+                    NavigationStack {
+                        ScrollView {
+                            VStack(spacing: 14) {
+                                if winter {
+                                    WinterScene(art: "ny_desk_900", title: WinterL10n.text("editAccount"),
+                                                subtitle: profile?.username ?? "") { EmptyView() }
+                                }
+                                if profile?.canEdit != false {
+                                    EKActionTile(title: L10n.commonEdit, systemImage: "person.crop.circle") { manage = false; route = .edit }
+                                }
+                                accountActions
+                            }.padding(14)
+                        }
+                        .navigationTitle(WinterL10n.text("editAccount")).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.commonClose) { manage = false } } }
+                    }
+                }
+
                 ProfileStatsBand(
                     profile: profile,
                     readingCount: container.currentlyReading.count,
@@ -132,6 +157,23 @@ struct ProfileView: View {
             .floatingLauncherClearance()
         }
         .accessibilityIdentifier("profile.scroll")
+        .membershipFlow(container.iyzicoCheckout, enabled: route == nil) { route = .premium }
+    }
+
+    @ViewBuilder private var membershipButtons: some View {
+        if winter {
+            Button { manage = true } label: {
+                WinterPill(text: WinterL10n.text("editAccount"), icon: "gearshape", compact: true)
+            }.buttonStyle(.plain).accessibilityIdentifier("profile.manage")
+        }
+        Button {
+            Task { await container.iyzicoCheckout.subscriptions.showCenter() }
+        } label: {
+            Label(IyzicoL10n.text("member.title"), systemImage: "creditcard")
+                .font(.subheadline.bold()).padding(.horizontal, 12).frame(minHeight: 48)
+                .foregroundStyle(Winter.navy).background(Winter.gold, in: Capsule())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("profile.membership")
     }
 
     // MARK: Sekmeler
@@ -432,6 +474,7 @@ private enum ProfileRoute: Hashable, Identifiable {
 // MARK: - Hero
 
 private struct ProfileHero: View {
+    @Environment(\.winter) private var winter
     let profile: ProfileDTO?
     let subscription: SubscriptionDTO?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -443,7 +486,32 @@ private struct ProfileHero: View {
     private var isVip: Bool { subscription?.isVipSupporter == true || profile?.isVipSupporter == true }
 
     var body: some View {
-        if isVip {
+        if winter {
+            VStack(spacing: 9) {
+                ZStack {
+                    EKAvatar(urlString: profile?.avatarUrl, username: username, size: 82, background: Winter.cream, foreground: Winter.navy)
+                        .clipShape(Circle())
+                    if isAdmin || isVip || isPremium {
+                        Image(isAdmin ? "ny_admin_frame" : isVip ? "ny_vip_frame" : "ny_premium_frame")
+                            .resizable().scaledToFit().frame(width: 112, height: 112).accessibilityHidden(true)
+                    }
+                }
+                PremiumMemberName(username: username, isPremium: isPremium, isVerified: isVerified,
+                                  badgeColor: Winter.gold, visualPrefix: "")
+                    .font(Winter.title(24)).foregroundStyle(Winter.cream)
+                roleBadges
+                if hasDates { dates }
+            }
+            .multilineTextAlignment(.center).foregroundStyle(Winter.cream)
+            .padding(.top, 98).padding(.bottom, 20).padding(.horizontal, 16).frame(maxWidth: .infinity)
+            .modifier(WinterSnow())
+            .background(alignment: .top) {
+                WinterArtwork(name: isAdmin ? "ny_admin_900" : isVip ? "ny_vip_900" : isPremium ? "ny_premium_900" : "ny_member_900")
+                    .frame(height: 164)
+                    .overlay(LinearGradient(colors: [.clear, .clear, Winter.night], startPoint: .top, endPoint: .bottom))
+            }
+            .background(Winter.night).clipShape(RoundedRectangle(cornerRadius: 22))
+        } else if isVip {
             VipProfileHero(
                 displayName: username,
                 avatarUrl: profile?.avatarUrl,

@@ -49,7 +49,7 @@ struct IyzicoCheckoutFlow: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.fullScreenCover(isPresented: Binding(get: { route != nil }, set: { if !$0 { dismiss() } })) {
+        content.membershipFlow(model).fullScreenCover(isPresented: Binding(get: { route != nil }, set: { if !$0 { dismiss() } })) {
             Group {
                 switch route {
                 case .form(let plan):
@@ -606,6 +606,7 @@ private struct IyzicoPlanSummary: View {
 // MARK: - iyzico page
 
 struct IyzicoPaymentPageView: View {
+    var form: MembershipForm? = nil
     let url: URL
     let endpoint: URL
     let failed: Bool
@@ -627,7 +628,7 @@ struct IyzicoPaymentPageView: View {
                 if failed {
                     providerStatus(palette, failed: true)
                 } else {
-                    IyzicoWebView(url: url, endpoint: endpoint, onVisible: { visible = true },
+                    IyzicoWebView(form: form, url: url, endpoint: endpoint, onVisible: { visible = true },
                                   onReturn: onReturn, onError: onError)
                         .accessibilityHidden(!visible)
                     if !visible { providerStatus(palette, failed: false) }
@@ -678,6 +679,7 @@ struct IyzicoPaymentPageView: View {
 /// iyzico's hosted page. Only HTTPS loads; our own host may only show the iyzico callback, and the
 /// result path closes the page. Card data stays inside iyzico's page and a non-persistent store.
 struct IyzicoWebView: UIViewRepresentable {
+    var form: MembershipForm? = nil
     let url: URL
     let endpoint: URL
     let onVisible: () -> Void
@@ -696,7 +698,11 @@ struct IyzicoWebView: UIViewRepresentable {
         view.allowsLinkPreview = false
         view.isOpaque = false
         view.backgroundColor = .clear
-        view.load(URLRequest(url: url))
+        if let form {
+            view.loadHTMLString(form.html, baseURL: endpoint)
+        } else {
+            view.load(URLRequest(url: url))
+        }
         return view
     }
 
@@ -716,11 +722,25 @@ struct IyzicoWebView: UIViewRepresentable {
 
         init(_ parent: IyzicoWebView) { self.parent = parent }
 
+        private func policy(_ url: URL, main: Bool) -> IyzicoCheckoutPolicy.NavigationDecision {
+            if parent.form != nil {
+                return MembershipForm.navigation(to: url, endpoint: parent.endpoint, main: main)
+            }
+            return IyzicoCheckoutPolicy.navigation(to: url, endpoint: parent.endpoint, isMainFrame: main)
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard parent.form != nil, let url = webView.url, url.host == parent.endpoint.host,
+                  ["/abonelik-ve-odemeler/donus", "/abonelik-ve-odemeler/donus/"].contains(url.path)
+            else { return }
+            completeReturn()
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let target = navigationAction.request.url else { return decisionHandler(.cancel) }
             let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
-            switch IyzicoCheckoutPolicy.navigation(to: target, endpoint: parent.endpoint, isMainFrame: mainFrame) {
+            switch policy(target, main: mainFrame) {
             case .allow:
                 if navigationAction.targetFrame == nil {
                     // A bank page asking for a new window opens in this one.
@@ -739,8 +759,7 @@ struct IyzicoWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                      decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
             if let target = navigationResponse.response.url,
-               IyzicoCheckoutPolicy.navigation(to: target, endpoint: parent.endpoint,
-                                              isMainFrame: navigationResponse.isForMainFrame) == .returned {
+               policy(target, main: navigationResponse.isForMainFrame) == .returned {
                 decisionHandler(.cancel)
                 completeReturn()
                 return
@@ -773,7 +792,7 @@ struct IyzicoWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let target = navigationAction.request.url,
-               IyzicoCheckoutPolicy.navigation(to: target, endpoint: parent.endpoint, isMainFrame: true) == .allow {
+               policy(target, main: true) == .allow {
                 webView.load(navigationAction.request)
             }
             return nil

@@ -1,18 +1,25 @@
 import SwiftUI
 import EkitapligimCore
 
-/// Six equally sized destinations spanning the available safe-area width.
+/// Group destinations in the seasonal skin without changing navigation state.
 @MainActor
 struct PrimaryTabBar: View {
     @Environment(\.winter) private var winter
     @Binding var selection: AppTab
     var profileBadgeCount: Int = 0
+    var signedIn = true
+    var openGroup: ((WinterDestination) -> Void)? = nil
+
+    private var destinations: [AppTab] {
+        if winter && openGroup != nil { return [.home, .agenda, .catalog, .requests, .profile] }
+        return AppTab.allCases
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            let tabWidth = proxy.size.width / CGFloat(AppTab.allCases.count)
+            let tabWidth = proxy.size.width / CGFloat(destinations.count)
             HStack(spacing: 0) {
-                ForEach(AppTab.allCases) { tab in
+                ForEach(destinations) { tab in
                     tabButton(tab)
                         .frame(width: tabWidth, height: 60)
                 }
@@ -32,18 +39,22 @@ struct PrimaryTabBar: View {
     }
 
     private func tabButton(_ tab: AppTab) -> some View {
-        let isSelected = selection == tab
+        let group: WinterDestination? = winter && openGroup != nil
+            ? (tab == .agenda ? .community : tab == .catalog ? .library : nil) : nil
+        let title = group?.title ?? (winter && !signedIn && tab == .profile ? WinterL10n.text("libraryLogin") : tab.title)
+        let icon = group == .community ? "number" : group == .library ? "book.fill" : tab.systemImage
+        let isSelected = selection == tab || (group == .community && selection == .flow)
         let textColor = winter ? (isSelected ? Winter.gold : Winter.mist)
                                : (isSelected ? EKitapligimPalette.teal : EKitapligimPalette.muted)
         let accessibilityTitle = tab == .profile && profileBadgeCount > 0
-            ? "\(tab.title), \(L10n.unreadCountAccessibility(profileBadgeCount))"
-            : tab.title
+            ? "\(title), \(L10n.unreadCountAccessibility(profileBadgeCount))"
+            : title
         return Button {
-            selection = tab
+            if let group { openGroup?(group) } else { selection = tab }
         } label: {
             VStack(spacing: 4) {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: tab.systemImage)
+                    Image(systemName: icon)
                         .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
                         .accessibilityHidden(true)
                     if tab == .profile, profileBadgeCount > 0 {
@@ -56,7 +67,7 @@ struct PrimaryTabBar: View {
                             .offset(x: 8, y: -6)
                     }
                 }
-                Text(tab.title)
+                Text(title)
                     .font(winter ? .custom("EKWinterSans750", fixedSize: 10) : .system(size: 10, weight: isSelected ? .bold : .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -81,7 +92,7 @@ struct PrimaryTabBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(tab.accessibilityIdentifier)
+        .accessibilityIdentifier(group.map { "primary-tab-" + $0.rawValue } ?? tab.accessibilityIdentifier)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

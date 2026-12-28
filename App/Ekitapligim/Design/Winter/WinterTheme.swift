@@ -63,13 +63,15 @@ enum Winter {
 
     static func backdrop(_ name: String) -> String? {
         switch name {
-        case "community_reader_salon": return "ny_okuma"
-        case "agenda_reader_community": return "ny_kose"
+        case "community_reader_salon": return "ny_okur_1200"
+        case "agenda_reader_community": return "ny_tramvay_1080"
         case "home_community_scene": return "ny_kedili"
         case "home_section_new_arrivals": return "ny_new_arrivals"
         case "home_section_daily_selection": return "ny_daily_selection"
         case "home_section_genre_discovery": return "ny_genre_discovery"
-        case "catalog_scenic_reading": return "ny_bogaz"
+        case "catalog_scenic_reading": return "ny_kalem_990"
+        case "directory_authors_hero": return "ny_yazar_960"
+        case "directory_publishers_hero": return "ny_yayinevi_960"
         default: return nil
         }
     }

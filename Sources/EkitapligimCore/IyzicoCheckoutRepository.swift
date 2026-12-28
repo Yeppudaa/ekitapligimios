@@ -6,8 +6,17 @@ import FoundationNetworking
 public protocol IyzicoCheckoutServing: Sendable {
     /// The account-bound endpoint the payment page returns to.
     var endpoint: URL { get }
+    func membershipRequest(account: String, fields: [String: String]) async throws -> Data
     func catalog(account: String?, checkPayment: Bool) async throws -> IyzicoCatalog
     func start(account: String, plan: IyzicoPlan, clientKey: String, buyer: [String: String]) async throws -> IyzicoOrder
+}
+
+public extension IyzicoCheckoutServing {
+    var membershipEndpoint: URL { endpoint.deletingLastPathComponent().appendingPathComponent("mobil-abonelik") }
+
+    func membershipRequest(account: String, fields: [String: String]) async throws -> Data {
+        throw IyzicoCheckoutError.invalidConfiguration
+    }
 }
 
 /// Transport for the website's `/iyzico/mobil` endpoint. It uses the same `ms_at_` bearer as the
@@ -39,6 +48,7 @@ public final class IyzicoCheckoutRepository: IyzicoCheckoutServing, Sendable {
     }
 
     public func start(account: String, plan: IyzicoPlan, clientKey: String, buyer: [String: String]) async throws -> IyzicoOrder {
+        guard plan.isSinglePayment, plan.canPurchase, !plan.active else { throw membershipError("plan_unavailable") }
         var body = buyer
         body["plan_id"] = String(plan.id)
         body["amount_minor"] = String(plan.amountMinor)
@@ -49,14 +59,22 @@ public final class IyzicoCheckoutRepository: IyzicoCheckoutServing, Sendable {
         return try Self.parseOrder(order)
     }
 
-    public func makeRequest(token: String?, body: [String: String]?) throws -> URLRequest {
+    public func membershipRequest(account: String, fields: [String: String]) async throws -> Data {
+        guard !account.isEmpty, let operation = fields["operation"],
+              ["subscription_start", "upgrade_options", "upgrade_start", "upgrade_stop", "subscription_status",
+               "membership_center", "membership_card", "membership_refresh", "membership_stop"].contains(operation)
+        else { throw IyzicoCheckoutError.invalidConfiguration }
+        return try await send(account: account, body: fields, membership: true)
+    }
+
+    public func makeRequest(token: String?, body: [String: String]?, membership: Bool = false) throws -> URLRequest {
         let host = endpoint.host?.lowercased() ?? ""
         guard endpoint.scheme == "https", ["ekitapligim.com", "www.ekitapligim.com"].contains(host),
               endpoint.port == nil || endpoint.port == 443,
               endpoint.user == nil, endpoint.password == nil, endpoint.query == nil, endpoint.fragment == nil else {
             throw IyzicoCheckoutError.invalidConfiguration
         }
-        var request = URLRequest(url: endpoint)
+        var request = URLRequest(url: membership ? membershipEndpoint : endpoint)
         request.httpMethod = body == nil ? "GET" : "POST"
         request.timeoutInterval = 45
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -76,7 +94,7 @@ public final class IyzicoCheckoutRepository: IyzicoCheckoutServing, Sendable {
         return request
     }
 
-    private func send(account: String?, body: [String: String]?) async throws -> Data {
+    private func send(account: String?, body: [String: String]?, membership: Bool = false) async throws -> Data {
         // Guests can read prices; purchases always need the signed-in account.
         if account == nil, body != nil { throw IyzicoCheckoutError.authenticationRequired }
         for attempt in 0...1 {
@@ -88,7 +106,7 @@ public final class IyzicoCheckoutRepository: IyzicoCheckoutServing, Sendable {
                 }
                 token = identity.accessToken
             }
-            let request = try makeRequest(token: token, body: body)
+            let request = try makeRequest(token: token, body: body, membership: membership)
             let data: Data
             let response: URLResponse
             do {

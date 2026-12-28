@@ -519,7 +519,9 @@ struct PremiumCheckoutPanel: View {
                     .buttonStyle(PremiumPressStyle())
                     .disabled(!cardEnabled || cardBusy || appStoreBusy)
                     .accessibilityIdentifier("premium.checkout.card")
-                    PremiumMethodNote(text: IyzicoL10n.text("method.cardNote"), systemImage: "checkmark.shield")
+                    if offer.card?.isSubscription != true {
+                        PremiumMethodNote(text: IyzicoL10n.text("method.cardNote"), systemImage: "checkmark.shield")
+                    }
                 }
                 if let product = offer.appStore {
                     Button(action: onAppStore) {
