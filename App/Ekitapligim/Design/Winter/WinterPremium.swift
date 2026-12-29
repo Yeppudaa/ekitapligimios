@@ -126,8 +126,20 @@ struct WinterPremiumPlans: View {
 struct WinterPremiumGuide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            WinterCard(artwork: "ny_gramofon_990", title: WinterL10n.text("audioPromo"),
-                       subtitle: WinterL10n.text("audios")) { EmptyView() }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(WinterL10n.text("audioPromo")).font(Winter.title(24))
+                Text(WinterL10n.text("audios")).font(.subheadline)
+            }
+            .foregroundStyle(Winter.cream)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(18).padding(.trailing, 76)
+            .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
+            .background {
+                WinterArtwork(name: "ny_gramofon_990", focus: 0.95)
+                    .overlay(LinearGradient(colors: [Winter.night, Winter.night.opacity(0.84), .clear],
+                                            startPoint: .leading, endPoint: .trailing))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18))
             Text(WinterL10n.text("faq")).font(Winter.title(23))
             ForEach(0..<5, id: \.self) { i in
                 DisclosureGroup(WinterL10n.text("faq\(2 * i)")) {

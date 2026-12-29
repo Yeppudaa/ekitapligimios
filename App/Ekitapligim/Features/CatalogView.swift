@@ -182,6 +182,8 @@ struct CatalogView: View {
                     .font(Winter.title(20)).fixedSize(horizontal: false, vertical: true)
                 Text(formattedTotalBooks).font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("catalog.scenicHero")
             ViewThatFits(in: .horizontal) {
                 HStack { catalogControls }
                 VStack(alignment: .leading) { catalogControls }
@@ -190,7 +192,7 @@ struct CatalogView: View {
         .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background { WinterArtwork(name: "ny_kalem_990").overlay(Winter.night.opacity(0.59)) }
         .clipShape(RoundedRectangle(cornerRadius: 18)).padding(.top, 10)
-        .accessibilityIdentifier("catalog.scenicHero")
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var catalogControls: some View {

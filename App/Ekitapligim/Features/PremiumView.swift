@@ -27,6 +27,7 @@ struct PremiumView: View {
 @MainActor
 private struct PremiumContentView: View {
     @Environment(\.winter) private var winter
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var storeKit: StoreKitPurchaseService
     @ObservedObject var iyzico: IyzicoCheckoutModel
@@ -72,12 +73,13 @@ private struct PremiumContentView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         if winter {
-                            WinterScene(art: "ny_crown", title: WinterL10n.text("coverTitle"),
+                            WinterScene(art: "ny_crown", kicker: WinterL10n.text("premiumBrand"), title: WinterL10n.text("coverTitle"),
                                         accent: WinterL10n.text("coverEnd"), subtitle: WinterL10n.text("premiumIntro"),
                                         height: 190) {
-                                ViewThatFits(in: .horizontal) {
-                                    HStack { winterActions(proxy) }
+                                if geometry.size.width < 380 || textSize > .large {
                                     VStack { winterActions(proxy) }
+                                } else {
+                                    HStack { winterActions(proxy) }
                                 }
                             }
                         } else {
@@ -101,7 +103,7 @@ private struct PremiumContentView: View {
                         actionsSection
                         legalSection
                     }
-                    .frame(maxWidth: 600)
+                    .frame(width: min(600, max(0, geometry.size.width - 32)))
                     .padding(.horizontal, 16)
                     .padding(.top, 16)
                     .padding(.bottom, 32)

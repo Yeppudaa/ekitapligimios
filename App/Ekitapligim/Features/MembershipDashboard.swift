@@ -121,6 +121,7 @@ struct MembershipDashboard: View {
                     ForEach(history.types.keys.sorted(), id: \.self) { type in
                         Button(history.types[type] ?? type) { fetch(type: type) }
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(.white)
                             .tint(type == history.filter ? Winter.navy : Winter.pine)
                     }
                 }
