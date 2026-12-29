@@ -50,7 +50,9 @@ struct WinterDestinationMenu: View {
             let columns = width / scale < 268 ? 1 :
                 (destinations.count == 5 && width / scale >= (short ? 375 : 555) ? 3 : 2)
             ZStack {
-                Color.black.opacity(0.55).ignoresSafeArea().onTapGesture(perform: close)
+                Button(action: close) {
+                    Color.black.opacity(0.55).ignoresSafeArea().contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHidden(true)
                 VStack(spacing: 12) {
                     HStack {
                         Label(menu.title, systemImage: menu == .library ? "book.fill" : "person.3.fill")
@@ -69,7 +71,7 @@ struct WinterDestinationMenu: View {
                 .buttonStyle(.plain).foregroundStyle(Winter.cream)
                 .padding(14).frame(maxWidth: 680)
                 .background(Winter.sky, in: RoundedRectangle(cornerRadius: 24))
-                .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Winter.edge.opacity(0.65)) }
+                .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Winter.edge.opacity(0.65)).allowsHitTesting(false) }
                 .padding(13).accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
             }.frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -114,6 +116,7 @@ struct WinterDestinationMenu: View {
             .init(color: shade, location: 1)], startPoint: wide ? .trailing : .top, endPoint: wide ? .leading : .bottom))
         .background {
             WinterArtwork(name: item.art, focus: 1, vertical: gift ? 1 : 0.5)
+                .allowsHitTesting(false)
                 .overlay(alignment: wide ? .trailing : .center) {
                     if gift {
                         Image("ny_hediye").resizable().scaledToFit().frame(width: wide ? 45 : 60, height: wide ? 45 : 60)
@@ -122,6 +125,7 @@ struct WinterDestinationMenu: View {
                 }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Winter.edge.opacity(0.56)) }
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Winter.edge.opacity(0.56)).allowsHitTesting(false) }
+        .contentShape(Rectangle())
     }
 }
