@@ -50,7 +50,7 @@ struct AccountSecurityView: View {
         .onDisappear { emailPassword = ""; currentPassword = ""; newPassword = ""; newPasswordConfirmation = "" }
     }
 
-    private func securityCard<Fields: View>(title: String, subtitle: String, icon: String, @ViewBuilder fields: () -> Fields) -> some View {
+    private func securityCard<Fields: View>(title: String, subtitle: String, icon: String, @ViewBuilder fields: @escaping () -> Fields) -> some View {
         CommunityCard(padding: 18) {
             VStack(alignment: .leading, spacing: 15) {
                 HStack(spacing: 12) {

@@ -127,7 +127,7 @@ struct ReaderSettingsView: View {
             .opacity(model.dirty && !locked ? 1 : 0.55).accessibilityIdentifier("account.save")
     }
 
-    private func panel<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func panel<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         CommunityCard(padding: 16) {
             VStack(alignment: .leading, spacing: 9) {
                 Text(AccountL10n.text(title)).font(Winter.title(19).bold()).accessibilityAddTraits(.isHeader)
