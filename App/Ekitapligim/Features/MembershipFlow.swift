@@ -7,7 +7,8 @@ func memberText(_ key: String, _ values: String...) -> String {
 }
 
 func memberDate(_ seconds: Int) -> String {
-    var style = Date.FormatStyle.dateTime.day().month(.wide).year().hour().minute()
+    var style = Date.FormatStyle.dateTime.day().month(.abbreviated).year().hour().minute()
+    style.locale = Locale(identifier: Locale.preferredLanguages.first?.hasPrefix("tr") == true ? "tr_TR" : "en_US")
     style.timeZone = TimeZone(identifier: "Europe/Istanbul") ?? .current
     return Date(timeIntervalSince1970: TimeInterval(seconds)).formatted(style)
 }
@@ -94,6 +95,7 @@ private struct MembershipPage: View {
                         .frame(maxWidth: 640, alignment: .leading).padding(16)
                         .frame(maxWidth: .infinity)
                     }
+                    .accessibilityIdentifier("membership.scroll")
                     .scrollDismissesKeyboard(.interactively)
                     .foregroundStyle(Winter.ink).background(Winter.paper)
                     .navigationTitle(memberText("title"))
@@ -123,6 +125,7 @@ private struct MembershipPage: View {
 struct RecurringTerms: View {
     let plan: IyzicoPlan
     @Binding var accepted: Bool
+    var invoice = false
     var upgrade = false
     @Binding var confirmNow: Bool
     @State private var expanded = false
@@ -147,11 +150,14 @@ struct RecurringTerms: View {
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 }.frame(minHeight: 44).contentShape(Rectangle())
             }
-            .accessibilityIdentifier("membership.terms")
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(memberText("terms"))
+            .accessibilityIdentifier(invoice ? "membership.terms" : "premium.terms")
             if expanded {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(memberText("price", plan.displayTitle, amount, frequency, amount))
-                    Text(memberText("renewal"))
+                    Text(memberText("renewal")).accessibilityIdentifier(invoice ? "membership.renewal" : "premium.renewal")
                     if let url = URL(string: "https://ekitapligim.com/help/terms/#refund") {
                         Link(memberText("refund"), destination: url).frame(minHeight: 44)
                     }
@@ -180,6 +186,7 @@ private struct MembershipInvoice: View {
     var body: some View {
         let plan = quote.plan
         let price = IyzicoCheckoutPolicy.payAmount(plan.amountMinor)
+        let ready = (try? quote.checkoutFields(buyer, recurring: accepted, payNow: confirmNow)) != nil
         IyzicoPlanSummary(plan: plan).clipShape(RoundedRectangle(cornerRadius: 18))
         if !quote.needsStop { IyzicoBillingSteps(recurring: true, palette: .current(.light)) }
         Text(memberText(quote.from == nil ? "begin" : "upgrade")).font(.title2.bold())
@@ -191,7 +198,7 @@ private struct MembershipInvoice: View {
             Button(memberText("proceed")) {
                 Task { await flow.stopForUpgrade(confirmed: confirmStop) }
             }
-            .buttonStyle(.borderedProminent).disabled(!confirmStop)
+            .buttonStyle(.borderedProminent).foregroundStyle(.white).disabled(!confirmStop)
             .accessibilityIdentifier("membership.upgrade.stop")
         } else {
             if let current = quote.from {
@@ -212,7 +219,7 @@ private struct MembershipInvoice: View {
             }
             Text(memberText("security")).font(.subheadline)
             DisclosureGroup(IyzicoL10n.text("form.whyTitle")) { Text(IyzicoL10n.text("form.whyBody")) }
-            RecurringTerms(plan: plan, accepted: $accepted, upgrade: quote.from != nil, confirmNow: $confirmNow)
+            RecurringTerms(plan: plan, accepted: $accepted, invoice: true, upgrade: quote.from != nil, confirmNow: $confirmNow)
             Button {
                 Task { await flow.submit(buyer, recurring: accepted, payNow: confirmNow) }
             } label: {
@@ -220,7 +227,7 @@ private struct MembershipInvoice: View {
                     .frame(maxWidth: .infinity, minHeight: 46)
             }
             .buttonStyle(.borderedProminent).tint(Winter.pine)
-            .disabled((try? quote.checkoutFields(buyer, recurring: accepted, payNow: confirmNow)) == nil)
+            .foregroundStyle(ready ? Color.white : Winter.ink).disabled(!ready)
             .accessibilityIdentifier("membership.pay")
         }
     }

@@ -122,14 +122,18 @@ final class WinterAppearanceUITests: XCTestCase {
         card.tap()
         XCTAssertTrue(app.textFields["membership.name"].waitForExistence(timeout: 10))
         capture(app, "winter-invoice")
-        let terms = app.buttons["membership.terms"]
-        for _ in 0..<5 where !terms.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        let invoice = app.scrollViews["membership.scroll"]
+        XCTAssertTrue(invoice.waitForExistence(timeout: 5))
+        let terms = app.descendants(matching: .any).matching(identifier: "membership.terms").firstMatch
+        XCTAssertTrue(terms.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !terms.isHittable { invoice.swipeUp() }
         XCTAssertTrue(terms.isHittable)
         terms.tap()
+        XCTAssertTrue(app.staticTexts["membership.renewal"].waitForExistence(timeout: 5))
         let pay = app.buttons["membership.pay"]
         XCTAssertTrue(pay.waitForExistence(timeout: 5))
         XCTAssertFalse(pay.isEnabled)
-        app.scrollViews.firstMatch.swipeUp()
+        invoice.swipeUp()
         capture(app, "winter-consent")
     }
 

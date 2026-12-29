@@ -15,6 +15,9 @@ jobs:
           - device: iPhone
             destination: 'platform=iOS Simulator,name=iPhone 16,OS=latest'
             resultBundle: TestResults.xcresult
+          - device: iPad
+            destination: 'platform=iOS Simulator,name=iPad Air 11-inch (M3),OS=latest'
+            resultBundle: TestResults-iPad.xcresult
     steps:
       - uses: actions/checkout@v4
       - name: Select App Store compatible Xcode
@@ -57,22 +60,26 @@ jobs:
           print("Readium 3.9.0 resolved at its immutable release commit from Package.resolved")
           PY
       - name: ${{ matrix.device }} simulator unit and UI tests
-        run: |
-          set -eo pipefail
-          mkdir -p AISimulatorEvidence/diagnosis
-          (
-            while ! grep -q "testVipShowsBothPaymentMethodsAndCardOpensBillingForm.*started" /tmp/checksim.log 2>/dev/null; do sleep 2; done
-            for delay in 9 13 20; do
-              sleep "$delay"
-              pid=$(pgrep -f '/Ekitapligim.app/Ekitapligim$|/Ekitapligim.app/Ekitapligim ' | head -1) || continue
-              xcrun simctl io "$DEVICE" screenshot "AISimulatorEvidence/diagnosis/screen-$delay.png" || true
-              sample "$pid" 2 10 -file "/tmp/layout-$delay.txt" || true
-              sed -n '/Call graph:/,/Total number in stack/p' "/tmp/layout-$delay.txt" | head -n 160 > "AISimulatorEvidence/diagnosis/stack-$delay.txt" || true
-            done
-          ) &
-          sampler=$!
-          trap 'kill "$sampler" 2>/dev/null || true' EXIT
-          xcodebuild test -parallel-testing-enabled NO -test-timeouts-enabled YES -only-testing:EkitapligimUITests/EkitapligimUITests/testVipShowsBothPaymentMethodsAndCardOpensBillingForm -project Ekitapligim.xcodeproj -scheme Ekitapligim -configuration Development -destination "platform=iOS Simulator,id=$DEVICE" -resultBundlePath ${{ matrix.resultBundle }} -clonedSourcePackagesDirPath .build/xcode-packages -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGN_ENTITLEMENTS="$GITHUB_WORKSPACE/Scripts/ci-simulator.entitlements" 2>&1 | tee /tmp/checksim.log
+        run: >-
+          xcodebuild test
+          -parallel-testing-enabled NO
+          -test-timeouts-enabled YES
+          -only-testing:EkitapligimTests/WinterAppearanceTests
+          -only-testing:EkitapligimTests/PremiumLayoutTests
+          -only-testing:EkitapligimUITests/WinterAppearanceUITests
+          -only-testing:EkitapligimUITests/EkitapligimUITests/testVipShowsBothPaymentMethodsAndCardOpensBillingForm
+          -only-testing:EkitapligimUITests/EkitapligimUITests/testCaptureAppStoreScreenshots
+          -project Ekitapligim.xcodeproj
+          -scheme Ekitapligim
+          -configuration Development
+          -destination "platform=iOS Simulator,id=$DEVICE"
+          -resultBundlePath ${{ matrix.resultBundle }}
+          -clonedSourcePackagesDirPath .build/xcode-packages
+          -disableAutomaticPackageResolution
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGN_IDENTITY=-
+          CODE_SIGN_STYLE=Manual
+          CODE_SIGN_ENTITLEMENTS="$GITHUB_WORKSPACE/Scripts/ci-simulator.entitlements"
       - name: Export simulator screenshot attachments
         if: always()
         run: |
