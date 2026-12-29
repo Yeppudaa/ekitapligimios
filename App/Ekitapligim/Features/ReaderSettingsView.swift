@@ -138,9 +138,19 @@ struct ReaderAccountSettingsView: View {
 
     private func toggles(_ fields: [String]) -> some View {
         ForEach(fields.filter { model.values[$0] != nil }, id: \.self) { field in
-            Toggle(AccountL10n.text("field." + field), isOn: Binding(
-                get: { model.values[field] == "1" }, set: { model.edit(field, $0 ? "1" : "0") }))
-                .frame(minHeight: 54).accessibilityIdentifier("account.field." + field)
+            let title = AccountL10n.text("field." + field)
+            let enabled = Binding<Bool>(
+                get: { model.values[field] == "1" }, set: { model.edit(field, $0 ? "1" : "0") })
+            HStack(spacing: 12) {
+                Text(title)
+                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { enabled.wrappedValue.toggle() }
+                    .accessibilityHidden(true)
+                Toggle(title, isOn: enabled)
+                    .labelsHidden().fixedSize().accessibilityLabel(title)
+                    .accessibilityIdentifier("account.field." + field)
+            }
         }
     }
 

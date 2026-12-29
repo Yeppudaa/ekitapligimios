@@ -219,10 +219,13 @@ final class WinterAppearanceUITests: XCTestCase {
         XCTAssertTrue(visibility.waitForExistence(timeout: 5))
         let save = profile.buttons["account.save"]
         XCTAssertFalse(save.isEnabled)
-        visibility.tap()
-        XCTAssertTrue(save.isEnabled)
-        visibility.tap()
-        XCTAssertFalse(save.isEnabled)
+        for expected in [true, false] {
+            visibility.tap()
+            let changed = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "enabled == %@", NSNumber(value: expected)), object: save)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 3), .completed)
+            XCTAssertEqual(save.isEnabled, expected)
+        }
         capture(profile, "winter-account-privacy")
     }
 
