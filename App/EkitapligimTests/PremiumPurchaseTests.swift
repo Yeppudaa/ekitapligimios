@@ -364,12 +364,29 @@ final class PremiumPurchaseTests: XCTestCase {
         await purchase.value
     }
 
-    func testLifetimePurchaseRestoresIntoNewServiceWithoutExpiration() async {
+    func testLifetimePurchaseRestoresIntoNewServiceWithoutExpiration() async throws {
         let verifier = SuccessfulPurchaseVerifier()
         let service = StoreKitPurchaseService(purchaseRepository: verifier, accountName: "tester")
-        await service.purchase(productID: PremiumProductCatalog.lifetimeID)
+        let productID = PremiumProductCatalog.lifetimeID
+        await waitForStoreKitToClearEntitlements()
+        await service.purchase(productID: productID)
+        XCTAssertEqual(service.state, .purchased(productID: productID, expiration: nil))
         XCTAssertTrue(service.entitlement.isActive)
         XCTAssertNil(service.entitlement.expiration)
+
+        // A fresh service reads StoreKit's transaction history, which can lag the
+        // purchase result in SKTestSession. Require the new purchase before restoring.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        while true {
+            if case .verified(let transaction)? = await Transaction.latest(for: productID),
+               transaction.revocationDate == nil,
+               await verifier.hasVerified(transaction.id) { break }
+            guard ContinuousClock.now < deadline else {
+                return XCTFail("StoreKit did not publish the verified lifetime purchase")
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
         let restored = StoreKitPurchaseService(purchaseRepository: verifier, accountName: "tester")
         await restored.restore()
         XCTAssertEqual(restored.state, .restored)
@@ -525,6 +542,7 @@ private actor SuccessfulPurchaseVerifier: PurchaseVerifying {
     private(set) var verificationCount = 0
     private var verifiedTransactions: Set<String> = []
     var hasVerifiedRenewal: Bool { verifiedTransactions.count > 1 }
+    func hasVerified(_ id: UInt64) -> Bool { verifiedTransactions.contains(String(id)) }
 
     func prepareAppStorePurchaseContext(accountName: String) async throws -> PurchaseAccountDTO {
         PurchaseAccountDTO(success: true, appAccountToken: try await prepareAppStorePurchase(accountName: accountName),
