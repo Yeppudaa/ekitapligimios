@@ -61,7 +61,10 @@ struct GuestProfilePrompt: View {
             }
             .frame(maxWidth: 680).padding(winter ? 10 : 18).frame(maxWidth: .infinity)
         }
-        .background((winter ? Winter.paper : CommunityStyle.page).ignoresSafeArea())
+        .background {
+            if winter { Winter.paper.ignoresSafeArea() }
+            else { CommunityStyle.page.ignoresSafeArea() }
+        }
         .accessibilityIdentifier("profile.guest")
     }
 
