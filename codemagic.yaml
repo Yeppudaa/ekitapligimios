@@ -78,8 +78,65 @@ workflows:
               summary = json.loads((Path(sys.argv[1]) / f"{suite}-summary.json").read_text())
               assert summary["passedTests"] >= minimum and summary["failedTests"] == summary["skippedTests"] == 0, summary
           PY
-      - name: Configure the existing App Store signing profiles
-        script: xcode-project use-profiles --archive-method app-store
+      - &ekitapligim_push_signing
+        name: Create App Store profile with production push and associated domains
+        script: |
+          set -euo pipefail
+          BUNDLE_ID="com.ekitapligim.app"
+          SIGNING_DIR="$CM_BUILD_DIR/build/push-signing"
+          mkdir -p "$SIGNING_DIR/profiles"
+          BUNDLE_IDS_JSON=$(app-store-connect bundle-ids list \
+            --bundle-id-identifier "$BUNDLE_ID" \
+            --strict-match-identifier \
+            --json)
+          BUNDLE_RESOURCE_ID=$(printf '%s' "$BUNDLE_IDS_JSON" | jq -r --arg identifier "$BUNDLE_ID" '
+            (if type == "array" then . else (.data // [.] ) end)
+            | map(select((.attributes.identifier // .identifier) == $identifier))
+            | first
+            | .id // empty
+          ')
+          if [ -z "$BUNDLE_RESOURCE_ID" ]; then
+            echo "Could not resolve Apple bundle ID resource for $BUNDLE_ID"
+            exit 1
+          fi
+          CURRENT_CAPABILITIES_JSON=$(app-store-connect bundle-ids capabilities "$BUNDLE_RESOURCE_ID" --json)
+          printf '%s' "$CURRENT_CAPABILITIES_JSON" | grep -Eq 'PUSH_NOTIFICATIONS|Push Notifications'
+          printf '%s' "$CURRENT_CAPABILITIES_JSON" | grep -Eq 'ASSOCIATED_DOMAINS|Associated Domains'
+          CERTIFICATES_JSON=$(app-store-connect certificates list \
+            --profile-type IOS_APP_STORE \
+            --json)
+          CERTIFICATE_RESOURCE_IDS=()
+          while IFS= read -r CERTIFICATE_RESOURCE_ID; do
+            if [ -n "$CERTIFICATE_RESOURCE_ID" ]; then
+              CERTIFICATE_RESOURCE_IDS+=("$CERTIFICATE_RESOURCE_ID")
+            fi
+          done < <(printf '%s' "$CERTIFICATES_JSON" | jq -r '
+            (if type == "array" then . else (.data // [.] ) end)
+            | map(.id // empty)
+            | .[]
+          ')
+          if [ "${#CERTIFICATE_RESOURCE_IDS[@]}" -eq 0 ]; then
+            echo "Could not resolve an Apple Distribution certificate for App Store signing"
+            exit 1
+          fi
+          PROFILE_NAME="Ekitapligim App Store Push ${CM_BUILD_ID}"
+          app-store-connect profiles create "$BUNDLE_RESOURCE_ID" \
+            --certificate-ids "${CERTIFICATE_RESOURCE_IDS[@]}" \
+            --type IOS_APP_STORE \
+            --name "$PROFILE_NAME" \
+            --save \
+            --profiles-dir "$SIGNING_DIR/profiles"
+
+          set -euo pipefail
+          mkdir -p "$CM_BUILD_DIR/build"
+          XCODE_PROFILES_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          LEGACY_PROFILES_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$XCODE_PROFILES_DIR" "$LEGACY_PROFILES_DIR"
+          cp "$CM_BUILD_DIR"/build/push-signing/profiles/*.mobileprovision "$XCODE_PROFILES_DIR/"
+          cp "$CM_BUILD_DIR"/build/push-signing/profiles/*.mobileprovision "$LEGACY_PROFILES_DIR/"
+          xcode-project use-profiles \
+            --profile "$CM_BUILD_DIR/build/push-signing/profiles/*.mobileprovision" \
+            --archive-method app-store 2>&1 | tee "$CM_BUILD_DIR/build/configure-code-signing.log"
       - name: Recheck Apple and assign the increasing build number
         script: bash Scripts/prepare-release-version.sh --apply
       - name: Build the signed Production IPA
@@ -138,8 +195,7 @@ workflows:
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate
           python3 Scripts/test_release_version.py
-      - name: Configure the existing App Store signing profiles
-        script: xcode-project use-profiles --archive-method app-store
+      - *ekitapligim_push_signing
       - name: Recheck Apple and assign the increasing build number
         script: bash Scripts/prepare-release-version.sh --apply
       - name: Build the signed Production IPA
