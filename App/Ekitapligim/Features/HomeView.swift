@@ -44,8 +44,8 @@ struct HomeView: View {
                                     .padding(.top, -18)
                             }
                         } else {
-                            headerBlock
-                            heroCard
+                            headerBlock.zIndex(1)
+                            heroCard.contentShape(Rectangle())
                             searchBar
                         }
                         nextBookSection

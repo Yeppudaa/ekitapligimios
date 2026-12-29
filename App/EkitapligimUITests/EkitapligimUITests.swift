@@ -176,7 +176,7 @@ final class EkitapligimUITests: XCTestCase {
         keepScreenshot(named: "03-agenda")
 
         selectPrimaryDestination(app, titled: "Akış")
-        XCTAssertTrue(app.navigationBars["Canlı Aktivite"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Canlı Akış"].waitForExistence(timeout: 10))
         sleep(4)
         keepScreenshot(named: "04-flow")
 

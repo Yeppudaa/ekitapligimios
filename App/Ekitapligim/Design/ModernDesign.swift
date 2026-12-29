@@ -91,6 +91,7 @@ struct ModernHeroView: View {
                             .init(color: Color(hex: 0xFFFCF0).opacity(0.06), location: 1)
                         ], startPoint: .leading, endPoint: .trailing)
                     }
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
             .accessibilityHidden(true)
