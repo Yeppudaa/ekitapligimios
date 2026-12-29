@@ -54,7 +54,7 @@ struct AudioBooksView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(WinterL10n.text(model.filters.active ? "listen.filtered" : "listen.all")).font(Winter.title(22).bold())
                             if let catalog = model.catalog {
-                                Text(WinterL10n.count("listen.hint", catalog.total)).font(Winter.sans(12))
+                                Text(WinterL10n.count("listen.hint", catalog.pagination.total)).font(Winter.sans(12))
                             }
                         }.foregroundStyle(Winter.ink).id("audio.results")
                     } else {
@@ -155,7 +155,7 @@ struct AudioBooksView: View {
     }
 
     private var winterHero: some View {
-        WinterScene(art: "ny_ses_1120", kicker: model.catalog.map { WinterL10n.count("listen.count", $0.total) } ?? "",
+        WinterScene(art: "ny_ses_1120", kicker: model.catalog.map { WinterL10n.count("listen.count", $0.pagination.total) } ?? "",
                     title: WinterL10n.text("listen.title"), accent: WinterL10n.text("listen.end"),
                     subtitle: WinterL10n.text("listen.body"), pictureFirst: true, aspect: 1.86, snow: false) {
             HStack(spacing: 4) {
