@@ -142,15 +142,16 @@ final class ReaderPreviewLimitTests: XCTestCase {
         XCTAssertEqual(afterDismiss.page, 10)
     }
 
+    @MainActor
     func testDeferredTeardownDoesNotRunSynchronously() async {
-        let flag = TeardownFlag()
-        ReaderDeferredTeardown.enqueue { flag.value = true }
-        XCTAssertFalse(flag.value)
-        try? await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertTrue(flag.value)
+        let completed = expectation(description: "Teardown ran after enqueue returned")
+        var didRun = false
+        ReaderDeferredTeardown.enqueue {
+            didRun = true
+            completed.fulfill()
+        }
+        XCTAssertFalse(didRun)
+        await fulfillment(of: [completed], timeout: 5)
+        XCTAssertTrue(didRun)
     }
-}
-
-private final class TeardownFlag: @unchecked Sendable {
-    var value = false
 }
