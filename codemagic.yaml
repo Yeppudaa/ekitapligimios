@@ -49,7 +49,7 @@ workflows:
             -parallel-testing-enabled NO -test-timeouts-enabled YES
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
             "CODE_SIGN_ENTITLEMENTS=$PWD/Scripts/ci-simulator.entitlements")
-          xcodebuild test -scheme EkitapligimModernUnit "${common[@]}" \
+          xcodebuild -continue-building-after-errors test -scheme EkitapligimModernUnit "${common[@]}" \
             -only-testing:EkitapligimTests/WinterAppearanceTests \
             -only-testing:EkitapligimTests/PremiumPurchaseTests -only-testing:EkitapligimTests/PremiumLayoutTests \
             -resultBundlePath "$evidence/premium-unit.xcresult" 2>&1 | tee "$evidence/premium-unit.log"

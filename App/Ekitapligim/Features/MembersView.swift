@@ -593,12 +593,12 @@ private struct MemberProfileContentView: View {
                                 .overlay(alignment: .bottom) { if section == item { Winter.gold.frame(height: 3) } }
                                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 13, topTrailingRadius: 13))
                         } else {
-                        Text(item.title).font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 17).padding(.vertical, 13).frame(minHeight: 44)
-                            .foregroundStyle(section == item ? .white : CommunityStyle.muted)
-                            .background(section == item ? CommunityStyle.ink : .white, in: Capsule())
+                            Text(item.title).font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 17).padding(.vertical, 13).frame(minHeight: 44)
+                                .foregroundStyle(section == item ? .white : CommunityStyle.muted)
+                                .background(section == item ? CommunityStyle.ink : .white, in: Capsule())
+                                .overlay { Capsule().strokeBorder(section == item ? .clear : CommunityStyle.border) }
                         }
-                            .overlay { Capsule().strokeBorder(section == item ? .clear : CommunityStyle.border) }
                     }.buttonStyle(.plain).accessibilityAddTraits(section == item ? .isSelected : [])
                         .accessibilityIdentifier("member.tab.\(item.rawValue)")
                 }
