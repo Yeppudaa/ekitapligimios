@@ -16,8 +16,10 @@ workflows:
     environment:
       xcode: 26.3
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.ekitapligim.app
+        provisioning_profiles:
+          - "Ekitapligim App Store 2026 Renewed Aug28"
+        certificates:
+          - "Ekitapligim Distribution 2026"
       vars:
         APP_STORE_APPLE_ID: "6789584323"
         APPLE_TEAM_ID: QA67383767
@@ -90,6 +92,67 @@ workflows:
       - name: Verify actual IPA version, production endpoints, signature and entitlements
         script: python3 Scripts/verify-testflight-ipa.py
     artifacts:
+      - build/ios/ipa/*.ipa
+      - build/current-release/**
+      - build/release-version/version-plan.json
+      - build/testflight-reviewed/signed-ipa-verification.json
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+
+  ios-testflight-58-archive:
+    name: Ekitapligim TestFlight 58 - archive verified build 11
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Ekitapligim Codemagic 3
+    environment:
+      xcode: 26.3
+      ios_signing:
+        provisioning_profiles:
+          - "Ekitapligim App Store 2026 Renewed Aug28"
+        certificates:
+          - "Ekitapligim Distribution 2026"
+      vars:
+        APP_STORE_APPLE_ID: "6789584323"
+        APPLE_TEAM_ID: QA67383767
+    cache:
+      cache_paths:
+        - .build/xcode-packages
+    scripts:
+      - name: Check current Apple version and unused build number
+        script: bash Scripts/prepare-release-version.sh
+      - name: Require exact sources tested in Codemagic 11 (7b54840)
+        script: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, subprocess
+          data = subprocess.check_output(["git", "ls-tree", "-r", "-z", "HEAD"])
+          files = b"".join(row+b"\0" for row in data.split(b"\0") if row and not row.endswith(b"\tcodemagic.yaml"))
+          if hashlib.sha256(files).hexdigest() != "7f7974354a30a66074a38d0c9427eccd2be5625b4734b76d2df40a719ea90ff0":
+              raise SystemExit("Source changed. Run ios-testflight-current.")
+          PY
+          mkdir -p build/current-release
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen generate
+          python3 Scripts/test_release_version.py
+      - name: Configure the existing App Store signing profiles
+        script: xcode-project use-profiles --archive-method app-store
+      - name: Recheck Apple and assign the increasing build number
+        script: bash Scripts/prepare-release-version.sh --apply
+      - name: Build the signed Production IPA
+        script: |
+          set -euo pipefail
+          xcodebuild clean -project Ekitapligim.xcodeproj -scheme Ekitapligim -configuration Production \
+            2>&1 | tee build/current-release/clean.log
+          xcode-project build-ipa --project Ekitapligim.xcodeproj --scheme Ekitapligim \
+            2>&1 | tee build/current-release/archive.log
+      - name: Verify actual IPA version, production endpoints, signature and entitlements
+        script: python3 Scripts/verify-testflight-ipa.py
+    artifacts:
+      - /tmp/xcodebuild_logs/*.log
       - build/ios/ipa/*.ipa
       - build/current-release/**
       - build/release-version/version-plan.json
