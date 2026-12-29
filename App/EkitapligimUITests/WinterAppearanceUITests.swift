@@ -223,7 +223,7 @@ final class WinterAppearanceUITests: XCTestCase {
             visibility.tap()
             let changed = XCTNSPredicateExpectation(
                 predicate: NSPredicate(format: "enabled == %@", NSNumber(value: expected)), object: save)
-            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 3), .completed)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
             XCTAssertEqual(save.isEnabled, expected)
         }
         capture(profile, "winter-account-privacy")

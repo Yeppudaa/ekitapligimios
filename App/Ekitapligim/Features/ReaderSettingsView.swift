@@ -141,14 +141,20 @@ struct ReaderAccountSettingsView: View {
             let title = AccountL10n.text("field." + field)
             let enabled = Binding<Bool>(
                 get: { model.values[field] == "1" }, set: { model.edit(field, $0 ? "1" : "0") })
-            HStack(spacing: 12) {
-                Text(title)
-                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { enabled.wrappedValue.toggle() }
-                    .accessibilityHidden(true)
+            Button {
+                enabled.wrappedValue.toggle()
+            } label: {
+                HStack(spacing: 12) {
+                    Text(title).frame(maxWidth: .infinity, alignment: .leading)
+                    Toggle(title, isOn: enabled).labelsHidden().fixedSize()
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .frame(minHeight: 54)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityRepresentation {
                 Toggle(title, isOn: enabled)
-                    .labelsHidden().fixedSize().accessibilityLabel(title)
                     .accessibilityIdentifier("account.field." + field)
             }
         }
