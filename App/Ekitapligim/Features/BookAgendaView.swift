@@ -56,13 +56,20 @@ extension BookAgendaTab {
 
 @MainActor
 struct BookAgendaView: View {
+    @Environment(\.winter) private var winter
+    private struct ComposerRequest: Identifiable {
+        let type: BookAgendaPostType
+        var id: String { type.rawValue }
+    }
+    @State private var composing: ComposerRequest?
+    @ScaledMetric private var composerBreakpoint: CGFloat = 285
+    @State private var narrowComposer = false
     @EnvironmentObject private var container: AppContainer
 
     @StateObject private var model = BookAgendaFeedModel()
     @State private var tab: BookAgendaTab
     @State private var filter: BookAgendaFilter = .all
     @State private var selectedInitialTab = false
-    @State private var showingComposer = false
     @State private var showingLogin = false
     @State private var selectedPostID: String?
     @State private var editingPost: BookAgendaPostDTO?
@@ -75,32 +82,37 @@ struct BookAgendaView: View {
 
     var body: some View {
         ZStack {
-            EKitapligimPageBackground()
+            if winter { Winter.paper.ignoresSafeArea() } else { EKitapligimPageBackground() }
+            ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    hero
-                    tabStrip
-                    composerPrompt
+                    if winter { winterIntro(reader) } else { hero }
+                    tabStrip.id("agenda.feed")
+                    if !winter { composerPrompt }
                     filterStrip
                     if let actionMessage = model.actionMessage {
                         EKInlineError(message: actionMessage)
                     }
                     feed
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, winter ? 12 : 18)
                 .padding(.vertical, 12)
                 .floatingLauncherClearance()
             }
             .refreshable { await load(reset: true) }
+            .accessibilityIdentifier("agenda.feed.scroll")
+            }
         }
         .navigationTitle(L10n.agendaTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await load(reset: true) } } label: {
-                    Image(systemName: "arrow.clockwise").frame(minWidth: 44, minHeight: 44)
-                }.disabled(model.isLoading).accessibilityLabel(L10n.agendaRefresh)
-                    .accessibilityIdentifier("agenda.refresh")
+            if !winter {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Task { await load(reset: true) } } label: {
+                        Image(systemName: "arrow.clockwise").frame(minWidth: 44, minHeight: 44)
+                    }.disabled(model.isLoading).accessibilityLabel(L10n.agendaRefresh)
+                        .accessibilityIdentifier("agenda.refresh")
+                }
             }
         }
         .task {
@@ -118,7 +130,7 @@ struct BookAgendaView: View {
             selectedPostID = nil
             editingPost = nil
             pendingDeletion = nil
-            showingComposer = false
+            composing = nil
             Task { await load(reset: true) }
         }
         .onChange(of: container.blockedUserIDs) { _, ids in
@@ -127,8 +139,8 @@ struct BookAgendaView: View {
         .navigationDestination(item: $selectedPostID) { id in
             BookAgendaDetailView(postID: id, onPostUpdated: { model.replace($0) }, onPostDeleted: { model.remove(postID: $0) })
         }
-        .sheet(isPresented: $showingComposer) {
-            BookAgendaComposerView { _ in Task { await load(reset: true) } }
+        .sheet(item: $composing) { request in
+            BookAgendaComposerView(initialType: request.type) { _ in Task { await load(reset: true) } }
             .presentationDetents([.large, .fraction(0.92)])
             .presentationDragIndicator(.visible)
         }
@@ -156,6 +168,62 @@ struct BookAgendaView: View {
 
     // MARK: Başlık alanı
 
+    private func writePost(_ type: BookAgendaPostType) {
+        if !container.isSignedIn { showingLogin = true }
+        else if model.canCreate { composing = ComposerRequest(type: type) }
+        else { model.actionMessage = L10n.forumThreadReplyPermissionHint }
+    }
+
+    @ViewBuilder private func winterIntro(_ reader: ScrollViewProxy) -> some View {
+        WinterScene(art: "ny_tramvay_1080", kicker: Date.now.formatted(.dateTime.day().month(.wide).year().weekday(.wide)),
+                    title: WinterL10n.text("agenda.book"), accent: WinterL10n.text("agenda.end"),
+                    subtitle: WinterL10n.text("agenda.body")) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { agendaActions(reader) }.fixedSize()
+                VStack { agendaActions(reader) }
+            }.buttonStyle(.plain)
+        }
+        VStack(spacing: 6) {
+            HStack {
+                Text(WinterL10n.text("agenda.create")).font(Winter.title(17).bold())
+                Spacer()
+                Button { Task { await load(reset: true) } } label: {
+                    Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+                }.accessibilityLabel(L10n.agendaRefresh).disabled(model.isLoading).accessibilityIdentifier("agenda.refresh")
+                Button { writePost(.standard) } label: {
+                    WinterPill(text: WinterL10n.text("agenda.write"), icon: "plus", compact: true)
+                }.accessibilityIdentifier("agenda.composer.open")
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: narrowComposer ? 2 : 4), spacing: 6) {
+                compose(.book, "agenda.book", "book", Winter.pine)
+                compose(.quotation, "agenda.quotation", "quote.opening", Color(hex: 0x91501A))
+                compose(.review, "agenda.review", "pencil", Winter.red)
+                compose(.progress, "agenda.progress", "chart.line.uptrend.xyaxis", Color(hex: 0x53459A))
+            }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { narrowComposer = $0 < composerBreakpoint }
+        }.buttonStyle(.plain).foregroundStyle(Winter.ink).padding(12)
+            .background(.white, in: RoundedRectangle(cornerRadius: 18))
+            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Winter.edge) }
+    }
+
+    private func compose(_ type: BookAgendaPostType, _ key: String, _ icon: String, _ tint: Color) -> some View {
+        Button { writePost(type) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                Text(WinterL10n.text(key)).font(Winter.sans(12, bold: true))
+            }.foregroundStyle(tint).padding(.vertical, 9).frame(maxWidth: .infinity)
+                .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        }.accessibilityIdentifier("agenda.compose." + type.rawValue)
+    }
+
+    @ViewBuilder private func agendaActions(_ reader: ScrollViewProxy) -> some View {
+        Button { writePost(.standard) } label: {
+            WinterPill(text: WinterL10n.text("agenda.post"), icon: "pencil", compact: true)
+        }
+        Button { withAnimation { reader.scrollTo("agenda.feed", anchor: .top) } } label: {
+            WinterPill(text: WinterL10n.text("agenda.go"), icon: "arrow.down", style: .outline, compact: true)
+        }
+    }
+
     private var hero: some View {
         VStack(alignment: .leading, spacing: 12) {
             ModernHeroView(
@@ -168,7 +236,7 @@ struct BookAgendaView: View {
                 actionTitle: CommunityRefreshL10n.text(container.isSignedIn ? "agenda.join" : "agenda.guestJoin")
             ) {
                 if !container.isSignedIn { showingLogin = true }
-                else if model.canCreate { showingComposer = true }
+                else if model.canCreate { composing = ComposerRequest(type: .standard) }
                 else { model.actionMessage = L10n.forumThreadReplyPermissionHint }
             }
             Button {
@@ -224,7 +292,7 @@ struct BookAgendaView: View {
                 }
             }
             .padding(13)
-            .frame(maxWidth: 178, alignment: .leading)
+            .frame(minWidth: winter ? 164 : nil, maxWidth: 178, minHeight: winter ? 66 : nil, alignment: .leading)
             .background(selected ? Color(hex: 0xEDE8FF) : .white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -232,6 +300,7 @@ struct BookAgendaView: View {
             }
         }
         .accessibilityLabel(item.title)
+        .accessibilityIdentifier("agenda.tab." + item.rawValue).accessibilityAddTraits(selected ? .isSelected : [])
         .buttonStyle(.plain)
     }
 
@@ -247,6 +316,20 @@ struct BookAgendaView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(availableFilters) { item in
+                    if winter {
+                        Button {
+                            filter = item
+                            if item.requiresAuthentication { tab = .personal }
+                            Task { await load(reset: true) }
+                        } label: {
+                            Text(item.title).font(Winter.sans(14, bold: filter == item)).padding(.horizontal, 15)
+                                .frame(minHeight: 36).foregroundStyle(filter == item ? Color.white : Winter.ink)
+                                .background(filter == item ? EKitapligimPalette.agendaPurple : .white, in: RoundedRectangle(cornerRadius: 9))
+                                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(filter == item ? .clear : Color(hex: 0x85808C)) }
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityIdentifier("agenda.filter." + (item.rawValue.isEmpty ? "all" : item.rawValue))
+                            .accessibilityAddTraits(filter == item ? .isSelected : [])
+                    } else {
                     EKChip(
                         title: item.title,
                         systemImage: item == .saved ? "bookmark.fill" : nil,
@@ -256,6 +339,7 @@ struct BookAgendaView: View {
                         filter = item
                         if item.requiresAuthentication { tab = .personal }
                         Task { await load(reset: true) }
+                    }
                     }
                 }
             }
@@ -272,7 +356,7 @@ struct BookAgendaView: View {
             if !container.isSignedIn {
                 showingLogin = true
             } else if model.canCreate {
-                showingComposer = true
+                composing = ComposerRequest(type: .standard)
             }
         } label: {
             HStack(spacing: 12) {
@@ -413,6 +497,7 @@ struct BookAgendaView: View {
 // MARK: - Gönderi kartı
 
 struct BookAgendaPostCard: View {
+    @Environment(\.winter) private var winter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var actionColumnWidth = 72.0
     let post: BookAgendaPostDTO
@@ -468,7 +553,7 @@ struct BookAgendaPostCard: View {
         }
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AgendaCardPalette(type: post.type).paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(winter ? Color(hex: 0xFFFEFA) : AgendaCardPalette(type: post.type).paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(post.isFeatured ? Color(hex: 0xE6C878) : AgendaCardPalette(type: post.type).border, lineWidth: 1)
@@ -482,7 +567,10 @@ struct BookAgendaPostCard: View {
                 MemberProfileView(memberID: post.actor.id)
             } label: {
             HStack(spacing: 11) {
-            agendaAvatar(post.actor, size: 44, cornerRadius: 15)
+            if winter {
+                MembershipAvatar(tier: post.actor.membershipTier, urlString: post.actor.avatarUrl,
+                                 username: post.actor.username, size: 44)
+            } else { agendaAvatar(post.actor, size: 44, cornerRadius: 15) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(post.actor.membershipTier.namePrefix + post.actor.username)
@@ -1301,7 +1389,12 @@ struct BookAgendaComposerView: View {
     @Environment(\.colorScheme) private var colorScheme
     let onCreated: (BookAgendaPostDTO) -> Void
 
-    @State private var type: BookAgendaPostType = .standard
+    init(initialType: BookAgendaPostType = .standard, onCreated: @escaping (BookAgendaPostDTO) -> Void) {
+        _type = State(initialValue: initialType)
+        self.onCreated = onCreated
+    }
+
+    @State private var type: BookAgendaPostType
     @State private var message = ""
     @State private var rating = 5
     @State private var pageNumber = ""

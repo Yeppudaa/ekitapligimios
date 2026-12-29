@@ -8,6 +8,9 @@ import EkitapligimCore
     @Published private(set) var options: MembershipOptions?
     @Published var consentPlan: IyzicoPlan?
     @Published private(set) var membership = MembershipState()
+    enum Presenter { case premium, profile }
+    @Published private(set) var presenter: Presenter?
+    @Published private(set) var displayedScreen: MembershipState.Screen?
     let subscriptions: IyzicoMembershipController
     let controller: IyzicoCheckoutController
     private var pollTask: Task<Void, Never>?
@@ -15,7 +18,14 @@ import EkitapligimCore
     init(service: any IyzicoCheckoutServing, membershipChanged: @escaping @MainActor (_ vip: Bool) async -> Bool) {
         controller = IyzicoCheckoutController(service: service, membershipChanged: membershipChanged)
         subscriptions = IyzicoMembershipController(service: service) { await membershipChanged(false) }
-        subscriptions.didChange = { [weak self] state in self?.membership = state }
+        subscriptions.didChange = { [weak self] state in
+            guard let self else { return }
+            self.membership = state
+            // Keep the invoice mounted during validation. An initial quote has no page to show yet.
+            if case .loading = state.screen { return }
+            self.displayedScreen = state.screen
+            if state.screen == nil && !state.busy { self.presenter = nil }
+        }
         controller.didChange = { [weak self] state in self?.state = state }
     }
 
@@ -23,8 +33,27 @@ import EkitapligimCore
 
     /// The invoice form, iyzico page or a result sheet is on screen.
     var hasActiveFlow: Bool {
-        membership.screen != nil || state.openedOrder != nil || state.resultReference != nil || state.draftPlanID != nil
+        presenter != nil || membership.screen != nil || state.openedOrder != nil || state.resultReference != nil || state.draftPlanID != nil
     }
+    func presentMembership(from source: Presenter, plan: IyzicoPlan? = nil) async {
+        guard !hasActiveFlow, !membership.busy, !isGuest else { return }
+        presenter = source
+        if let plan {
+            await subscriptions.choose(plan)
+        } else {
+            await subscriptions.showCenter()
+        }
+        if membership.screen == nil { presenter = nil }
+    }
+
+    func membershipClosed() {
+        consentPlan = nil
+        Task {
+            await controller.refresh(reportFailure: false)
+            await refreshOptions()
+        }
+    }
+
     var isGuest: Bool { controller.isGuest }
 
     func activate(account: String?) {

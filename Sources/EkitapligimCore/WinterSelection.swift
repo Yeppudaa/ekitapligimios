@@ -24,3 +24,17 @@ public enum WinterL10n {
         String(format: text(key), locale: Locale.current, value)
     }
 }
+
+/// Android’s 2027 editorial order. The directory detail still uses the live slug.
+public struct WinterDirectoryPick: Decodable, Sendable, Identifiable {
+    public let item: DirectoryItemDTO
+    public let images: [String]
+    public var id: String { item.kind + "." + item.slug }
+    private static let picks: [Self] = {
+        guard let url = Bundle.module.url(forResource: "DirectoryPicks", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let items = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
+        return items
+    }()
+    public static func entries(_ kind: DirectoryKind) -> [Self] { picks.filter { $0.item.kind == kind.rawValue } }
+}

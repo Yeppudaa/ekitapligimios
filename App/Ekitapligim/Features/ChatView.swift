@@ -4,6 +4,8 @@ import EkitapligimCore
 /// Native room transcript; requests and interaction state are owned by ChatModel.
 @MainActor
 struct ChatView: View {
+    @Environment(\.winter) private var winter
+    @State private var question = Int.random(in: 0..<20)
     @EnvironmentObject private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -14,6 +16,7 @@ struct ChatView: View {
     @StateObject private var model = ChatModel()
     @FocusState private var isComposerFocused: Bool
     @State private var showingLogin = false
+    @State private var showingRegistration = false
     @State private var isFollowingLatest = true
     @State private var reactionTarget: ChatMessageDTO?
     @State private var loadedSessionRevision: UUID?
@@ -45,18 +48,18 @@ struct ChatView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: 0xF5F8F9).ignoresSafeArea()
-            LinearGradient(
-                colors: [Color(hex: 0xF9FCFC), Color(hex: 0xF2F8F8), Color(hex: 0xFFFCF5)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            if winter { Winter.paper.ignoresSafeArea() }
+            else {
+                LinearGradient(colors: [Color(hex: 0xF9FCFC), Color(hex: 0xF2F8F8), Color(hex: 0xFFFCF5)],
+                               startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            }
             GeometryReader { geometry in
                 let compactHeader = geometry.size.height < 540 || dynamicTypeSize > .large || isComposerFocused
                 VStack(spacing: 0) {
-                    pinnedChatHeader(compact: compactHeader, width: min(900, geometry.size.width))
-                        .frame(maxWidth: .infinity)
+                    if !winter || geometry.size.height >= 230 {
+                        pinnedChatHeader(compact: compactHeader, width: min(900, geometry.size.width))
+                            .frame(maxWidth: .infinity)
+                    }
                     transcript.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
@@ -86,13 +89,12 @@ struct ChatView: View {
                     }.accessibilityLabel(CommunityRefreshL10n.text("chat.rooms"))
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Task { await model.loadMessages() }
-                } label: {
-                    Image(systemName: "arrow.clockwise").frame(minWidth: 44, minHeight: 44)
+            if !winter {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Task { await model.loadMessages() } } label: {
+                        Image(systemName: "arrow.clockwise").frame(minWidth: 44, minHeight: 44)
+                    }.accessibilityLabel(L10n.chatRefresh)
                 }
-                .accessibilityLabel(L10n.chatRefresh)
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -101,6 +103,7 @@ struct ChatView: View {
             }
         }
         .sheet(isPresented: $showingLogin) { LoginView() }
+        .sheet(isPresented: $showingRegistration) { LoginView(initialMode: .register) }
         .sheet(item: $reactionTarget) { message in
             ChatReactionPicker(
                 options: model.reactionOptions,
@@ -145,7 +148,15 @@ struct ChatView: View {
     // MARK: Hero + odalar
 
     /// The artwork and current-room status stay still; only the transcript scrolls.
-    private func pinnedChatHeader(compact: Bool, width: CGFloat) -> some View {
+    @ViewBuilder private func pinnedChatHeader(compact: Bool, width: CGFloat) -> some View {
+        if winter {
+            winterSalon(compact: compact)
+                .padding(.horizontal, 12).padding(.vertical, 8).frame(width: width)
+                .accessibilityElement(children: .contain).accessibilityIdentifier("chat-pinned-header")
+        } else { classicChatHeader(compact: compact, width: width) }
+    }
+
+    private func classicChatHeader(compact: Bool, width: CGFloat) -> some View {
         VStack(spacing: 8) {
             if !compact {
                 ModernHeroView(
@@ -198,6 +209,53 @@ struct ChatView: View {
             parts.append(room.userCount > 0 ? L10n.chatOnlineCount(room.userCount) : L10n.chatRoomOpen)
         }
         return parts.filter { !$0.isEmpty }.joined(separator: ". ")
+    }
+
+    private func winterSalon(compact: Bool) -> some View {
+        let prompt = WinterL10n.text("salon.q\(question)")
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 5) {
+                if !compact { Text(WinterL10n.text("premiumBrand")).font(Winter.sans(10, bold: true)).foregroundStyle(Winter.gold) }
+                (Text(WinterL10n.text("salon.head") + " ").font(Winter.title(compact ? 21 : 26)).foregroundColor(Winter.cream)
+                 + Text(WinterL10n.text("salon.end")).font(Winter.title(compact ? 21 : 26, italic: true)).foregroundColor(Winter.gold))
+            }
+            .padding(12).frame(maxWidth: .infinity, minHeight: compact ? 64 : 116, alignment: .leading)
+            .background(LinearGradient(stops: [.init(color: Winter.night, location: 0),
+                .init(color: Winter.night.opacity(0.82), location: 0.38), .init(color: .clear, location: 0.68)],
+                startPoint: .leading, endPoint: .trailing))
+            .background { WinterArtwork(name: "ny_okur_1200", focus: 1) }
+            .accessibilityIdentifier("chat-pinned-artwork")
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    Task { await model.reloadRooms(signedIn: signedIn, initialRoomID: selectedRoomID) }
+                } label: {
+                    Image(systemName: "arrow.clockwise").foregroundStyle(Winter.gold).frame(width: 33, height: 33)
+                        .background(Winter.night.opacity(0.86), in: Circle()).frame(width: 48, height: 48)
+                }.disabled(isLoadingRooms || isSending).accessibilityLabel(L10n.chatRefresh)
+                    .accessibilityIdentifier("chat.refresh")
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let room = selectedRoom, !compact, room.userCount > 0 {
+                    Text(WinterL10n.count("salon.online", room.userCount)).font(Winter.sans(11))
+                        .foregroundStyle(Winter.cream).padding(8).background(Winter.night.opacity(0.86), in: Capsule()).padding(8)
+                }
+            }
+            if !compact {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(WinterL10n.text("salon.daily")).font(Winter.sans(10, bold: true)).foregroundStyle(Winter.gold)
+                        Text(prompt).font(Winter.title(14).bold()).foregroundStyle(Winter.cream)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        if !signedIn { showingLogin = true }
+                        else if canSend { model.prepareAnswer(to: prompt); isComposerFocused = true }
+                    } label: {
+                        Text(WinterL10n.text("salon.reply")).font(Winter.sans(12, bold: true)).foregroundStyle(Winter.ink)
+                            .padding(.horizontal, 12).frame(minHeight: 44).background(Winter.gold, in: Capsule())
+                    }.disabled(signedIn && !canSend).accessibilityIdentifier("chat.daily.reply")
+                }.padding(12).background(Winter.pine)
+            }
+        }.clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
     private func onlinePill(for room: ChatRoomDTO, selected: Bool) -> some View {
@@ -334,7 +392,17 @@ struct ChatView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if !signedIn {
+            if !signedIn && winter {
+                Text(WinterL10n.text("salon.join")).font(Winter.title(17).bold()).foregroundStyle(Winter.ink)
+                HStack(spacing: 9) {
+                    Button { showingLogin = true } label: {
+                        WinterPill(text: L10n.commonLogin, style: .outline, compact: true, expanded: true)
+                    }.accessibilityIdentifier("chat.guest.login")
+                    Button { showingRegistration = true } label: {
+                        WinterPill(text: WinterL10n.text("salon.register"), arrow: true, compact: true, expanded: true)
+                    }.accessibilityIdentifier("chat.guest.register")
+                }.buttonStyle(.plain)
+            } else if !signedIn {
                 chatAccessCallToAction(
                     icon: "arrow.right.circle.fill",
                     title: L10n.chatComposerGuestTitle,
@@ -655,6 +723,7 @@ private struct ChatNavigationSubtitleModifier: ViewModifier {
 // MARK: - Mesaj baloncuğu
 
 struct ChatMessageBubble: View {
+    @Environment(\.winter) private var winter
     @ScaledMetric(relativeTo: .caption) private var reactionChipWidth = 76.0
     let message: ChatMessageDTO
     let canInteract: Bool
@@ -669,7 +738,9 @@ struct ChatMessageBubble: View {
     }
 
     var body: some View {
-        if message.isAnnouncement {
+        if winter && message.isAnnouncement {
+            salonAnnouncement
+        } else if message.isAnnouncement {
             announcement
         } else {
             bubble
@@ -678,6 +749,27 @@ struct ChatMessageBubble: View {
 
     private var isVipNotice: Bool { message.isVipAnnouncement }
     private var announcementInk: Color { isVipNotice ? VipStyle.ink : EKitapligimPalette.chatAnnouncementInk }
+
+    private var salonAnnouncement: some View {
+        HStack(spacing: 9) {
+            Image(systemName: isVipNotice ? "diamond.fill" : "sparkles").font(.system(size: 13))
+                .frame(width: 25, height: 25).background(Winter.gold.opacity(0.24), in: Circle())
+            if let person = message.linkedAnnouncementMember {
+                MemberProfileLink(memberID: person.userId) {
+                    (Text(person.username + " ").bold() + Text(EKitapligimFormat.plainText(person.body)))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }.accessibilityLabel(L10n.chatOpenProfile(person.username))
+                    .accessibilityValue(EKitapligimFormat.plainText(person.body))
+                    .accessibilityIdentifier("chat-announcement-member-\(message.id)")
+            } else {
+                Text(EKitapligimFormat.plainText(message.message)).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }.font(Winter.sans(12)).multilineTextAlignment(.leading)
+            .foregroundStyle(isVipNotice ? VipStyle.ink : Color(hex: 0x785012))
+            .padding(.horizontal, 10).padding(.vertical, message.linkedAnnouncementMember == nil ? 8 : 0)
+            .background(isVipNotice ? Color(hex: 0xF0E5FF) : Color(hex: 0xFFFAEF), in: RoundedRectangle(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(isVipNotice ? Color(hex: 0xD1C2E9) : Winter.edge) }
+    }
 
     private var announcement: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -753,7 +845,11 @@ struct ChatMessageBubble: View {
             if !message.isMine {
                 MemberProfileLink(memberID: profileMemberID) {
                     Group {
-                        if message.hasVipUsername {
+                        if winter {
+                            WinterReaderPhoto(name: message.username, avatar: message.avatarUrl, size: 40,
+                                              admin: message.isAdmin || message.roleType.lowercased() == "admin",
+                                              vip: message.hasVipUsername, premium: message.hasPremiumUsername)
+                        } else if message.hasVipUsername {
                             VipAvatarFrame(size: 40) { diameter in
                                 EKAvatar(urlString: message.avatarUrl, username: message.username, size: diameter,
                                          cornerRadius: 0, background: Color(hex: 0x2C2954), foreground: VipStyle.mint)
@@ -928,7 +1024,9 @@ struct ChatMessageBubble: View {
 
     @ViewBuilder
     private var bubbleBackground: some View {
-        if message.isMine {
+        if winter {
+            message.isMine ? EKitapligimPalette.chatTeal : message.isBot ? Color(hex: 0xFFFAEF) : Color.white
+        } else if message.isMine {
             LinearGradient(
                 colors: [EKitapligimPalette.chatTeal, Color(hex: 0x046B70)],
                 startPoint: .topLeading,
@@ -947,10 +1045,10 @@ struct ChatMessageBubble: View {
 
     private var chatBubbleShape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
-            topLeadingRadius: 16,
-            bottomLeadingRadius: message.isMine ? 16 : 5,
-            bottomTrailingRadius: message.isMine ? 5 : 16,
-            topTrailingRadius: 16,
+            topLeadingRadius: winter ? (message.isMine ? 18 : 5) : 16,
+            bottomLeadingRadius: winter ? 18 : message.isMine ? 16 : 5,
+            bottomTrailingRadius: winter ? 18 : message.isMine ? 5 : 16,
+            topTrailingRadius: winter ? (message.isMine ? 5 : 18) : 16,
             style: .continuous
         )
     }

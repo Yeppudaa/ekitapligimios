@@ -21,6 +21,10 @@ struct GiftWheelDisc: View {
     var body: some View {
         Canvas { context, size in
             context.scaleBy(x: size.width / 560, y: size.height / 560)
+            if winter {
+                winterDisc(&context)
+                return
+            }
             let center = CGPoint(x: 280, y: 280)
             func circle(_ radius: CGFloat, center: CGPoint = CGPoint(x: 280, y: 280)) -> Path {
                 Path(ellipseIn: CGRect(x: center.x-radius, y: center.y-radius, width: radius*2, height: radius*2))
@@ -29,8 +33,8 @@ struct GiftWheelDisc: View {
             context.stroke(circle(278), with: .color(GiftWheelPalette.color(0xD6C8DF)), style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
             context.fill(circle(270, center: CGPoint(x: 280, y: 304)), with: .radialGradient(
                 Gradient(colors: [GiftWheelPalette.violet.opacity(0.14), .clear]), center: CGPoint(x: 280, y: 304), startRadius: 210, endRadius: 270))
-            fill(258, winter ? 0xFFDB83 : 0xDCC8EC)
-            context.fill(circle(253), with: .linearGradient(Gradient(colors: (winter ? [0xF6BA46, 0xC39347, 0x855523, 0xE5B044] : [0xC1A0E3, 0x7A5798, 0x422254, 0xB58CCE]).map(GiftWheelPalette.color)),
+            fill(258, 0xDCC8EC)
+            context.fill(circle(253), with: .linearGradient(Gradient(colors: [0xC1A0E3, 0x7A5798, 0x422254, 0xB58CCE].map(GiftWheelPalette.color)),
                 startPoint: CGPoint(x: 45, y: 35), endPoint: CGPoint(x: 510, y: 530)))
             for i in 0..<96 {
                 let angle = Double(i) * 2 * .pi / 96
@@ -84,6 +88,73 @@ struct GiftWheelDisc: View {
         .accessibilityLabel(WheelL10n.text("discAccessibility"))
         .accessibilityIdentifier("gift-wheel-disc")
     }
+    private func winterDisc(_ context: inout GraphicsContext) {
+        let hub = CGPoint(x: 280, y: 280)
+        let colors: [UInt32] = [0x93500E, 0xFFDE8B, 0xA5560E, 0xFFF2A4, 0xAC610F]
+        let rim = GraphicsContext.Shading.linearGradient(Gradient(colors: colors.map(GiftWheelPalette.color)),
+                                                         startPoint: CGPoint(x: 70, y: 50), endPoint: CGPoint(x: 510, y: 550))
+        func circle(_ radius: CGFloat, _ center: CGPoint) -> Path {
+            Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+        }
+        context.fill(circle(280, hub), with: .radialGradient(Gradient(colors: [Winter.gold, .clear]),
+                                                             center: hub, startRadius: 0, endRadius: 280))
+        context.fill(circle(258, hub), with: rim)
+        context.stroke(circle(256, hub), with: .color(Winter.gold), lineWidth: 2)
+        context.fill(circle(240, hub), with: .color(Color(hex: 0x8D450B)))
+        context.fill(circle(235, hub), with: .color(Winter.gold))
+        for i in 0..<72 {
+            let angle = Double(i) * 2 * .pi / 72
+            let light = CGPoint(x: 280 + cos(angle) * 248, y: 280 + sin(angle) * 248)
+            context.fill(circle(6, light), with: .color(Winter.gold.opacity(0.6)))
+            context.fill(circle(3.5, light), with: .color(Color(hex: 0xFFF8D3)))
+        }
+        var disc = context
+        disc.translateBy(x: 280, y: 280)
+        disc.rotate(by: .degrees(rotation))
+        disc.translateBy(x: -280, y: -280)
+        for segment in segments {
+            let start = -90 + Double(segment.index) * 30
+            let tone: Color = switch segment.days {
+            case 0: Color(hex: 0x092447)
+            case 3: Winter.red
+            case 14: Color(hex: 0x006358)
+            case 30: Color(hex: 0xFFBA42)
+            default: Color(hex: 0xFFE9B9)
+            }
+            var wedge = Path()
+            wedge.move(to: hub)
+            wedge.addArc(center: hub, radius: 232, startAngle: .degrees(start), endAngle: .degrees(start + 30), clockwise: false)
+            wedge.closeSubpath()
+            disc.fill(wedge, with: .color(tone))
+            disc.fill(wedge, with: .radialGradient(Gradient(colors: [.black.opacity(0.35), .clear, .white.opacity(0.18)]),
+                                                   center: hub, startRadius: 0, endRadius: 232))
+            disc.stroke(wedge, with: .color(Winter.gold), lineWidth: 1.6)
+            let angle = (start + 15) * .pi / 180
+            let x = 280 + 167 * cos(angle)
+            let y = 280 + 167 * sin(angle)
+            let ink = [1, 7, 30].contains(segment.days) ? Winter.navy : Color.white
+            let retry = segment.days == 0
+            let label = retry ? WinterL10n.text("wheel.try") : String(segment.days)
+            disc.draw(Text(label).font(.system(size: retry ? 15 : 42, weight: .bold, design: retry ? .default : .serif))
+                .foregroundColor(ink), at: CGPoint(x: x, y: y + 4), anchor: .bottom)
+            disc.draw(Text(WinterL10n.text(retry ? "wheel.again" : "wheel.day")).font(.system(size: 16, weight: .bold))
+                .foregroundColor(ink), at: CGPoint(x: x, y: y + 18))
+        }
+        context.fill(circle(72, hub), with: rim)
+        context.fill(circle(66, hub), with: .color(Winter.gold))
+        context.fill(circle(63, hub), with: .color(Winter.night))
+        context.draw(Image("ny_hediye"), in: CGRect(x: 233, y: 233, width: 94, height: 94))
+        var needle = Path()
+        needle.move(to: CGPoint(x: 280, y: 3))
+        needle.addLine(to: CGPoint(x: 308, y: 19))
+        needle.addLine(to: CGPoint(x: 280, y: 78))
+        needle.addLine(to: CGPoint(x: 252, y: 19))
+        needle.closeSubpath()
+        context.fill(needle, with: .color(Winter.red))
+        context.stroke(needle, with: .color(Winter.gold), lineWidth: 5)
+        context.fill(circle(8, CGPoint(x: 280, y: 25)), with: .color(Winter.gold))
+    }
+
     private func sparkle(_ context: GraphicsContext, x: CGFloat, y: CGFloat, radius: CGFloat, color: UInt32) {
         var star = Path()
         star.move(to: CGPoint(x: x, y: y-radius))

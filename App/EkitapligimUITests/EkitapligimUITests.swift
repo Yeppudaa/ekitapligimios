@@ -66,12 +66,12 @@ final class EkitapligimUITests: XCTestCase {
         XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
         menuButton.tap()
 
-        tapDrawerItem(app, titled: "Forum")
-        XCTAssertTrue(app.navigationBars["Topluluk"].waitForExistence(timeout: 5))
+        tapDrawerItem(app, route: "members")
+        XCTAssertTrue(app.navigationBars["Üyeler"].waitForExistence(timeout: 5))
         dismissSheet(app)
 
         menuButton.tap()
-        tapDrawerItem(app, titled: "Yayınevleri")
+        tapDrawerItem(app, route: "publishers")
         XCTAssertTrue(app.navigationBars["Yayınevleri"].waitForExistence(timeout: 5))
         dismissSheet(app)
     }
@@ -87,7 +87,7 @@ final class EkitapligimUITests: XCTestCase {
         let menuButton = app.buttons["Menü"]
         XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
         menuButton.tap()
-        tapDrawerItem(app, titled: "Yazarlar")
+        tapDrawerItem(app, route: "authors")
         XCTAssertTrue(app.navigationBars["Yazarlar"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.otherElements["EmptyView"].exists)
     }
@@ -271,10 +271,19 @@ final class EkitapligimUITests: XCTestCase {
         XCTFail("No hittable primary destination named \(title)")
     }
 
-    private func tapDrawerItem(_ app: XCUIApplication, titled title: String) {
-        let item = app.staticTexts[title].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        item.tap()
+    private func tapDrawerItem(_ app: XCUIApplication, route: String) {
+        let list = app.scrollViews["modern-menu-scroll"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let item = app.buttons["modern-menu-" + route]
+        for _ in 0..<12 {
+            if item.isHittable && list.frame.contains(item.frame) {
+                item.tap()
+                return
+            }
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.73))
+            start.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+        }
+        XCTFail("Missing menu item " + route)
     }
 
     private func dismissSheet(_ app: XCUIApplication) {

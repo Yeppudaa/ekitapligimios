@@ -136,6 +136,7 @@ public struct BookRequestDTO: Decodable, Equatable, Identifiable, Sendable {
     public let id: String
     public let title: String
     public let author: String
+    public let isbn: String
     public let requestedBy: String
     public let userId: Int?
     public let voteCount: Int
@@ -150,6 +151,7 @@ public struct BookRequestDTO: Decodable, Equatable, Identifiable, Sendable {
         self.id = try container.decodeFlexibleString(forKey: .id, fallbackKeys: [.requestId])
         self.title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
         self.author = try container.decodeIfPresent(String.self, forKey: .author) ?? ""
+        self.isbn = (try? container.decodeFlexibleString(forKey: .isbn)) ?? ""
         self.requestedBy = try container.decodeIfPresent(String.self, forKey: .requestedBy) ?? ""
         let parsedUserID = container.decodeFlexibleInt(forKey: .userId, fallbackKeys: [.requestedByUserId])
         self.userId = parsedUserID > 0 ? parsedUserID : nil
@@ -202,6 +204,7 @@ public struct BookRequestDTO: Decodable, Equatable, Identifiable, Sendable {
         case title
         case author
         case requestedBy
+        case isbn
         case userId
         case requestedByUserId
         case voteCount

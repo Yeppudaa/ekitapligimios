@@ -16,6 +16,12 @@ final class ChatModel: ObservableObject {
             if draft.count > Self.draftCharacterLimit { draft = String(draft.prefix(Self.draftCharacterLimit)) }
         }
     }
+    func prepareAnswer(to question: String) {
+        let prefix = WinterL10n.text("salon.answer") + " · " + question + "\n"
+        guard !draft.hasPrefix(prefix), draft.count + prefix.count <= Self.draftCharacterLimit else { return }
+        draft = prefix + draft
+    }
+
     @Published private(set) var quotedMessage: ChatMessageDTO?
     @Published private(set) var isLoadingRooms = false
     @Published private(set) var isLoadingMessages = false

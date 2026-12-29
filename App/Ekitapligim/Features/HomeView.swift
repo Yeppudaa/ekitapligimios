@@ -199,9 +199,9 @@ struct HomeView: View {
                 ModernSectionHeading(title: HomeRefreshL10n.text("next.title"), subtitle: "", actionTitle: L10n.homeSeeAll) {
                     container.open(route: .catalog)
                 }
-                ModernHomeSpotlight(book: newestBook)
+                ModernHomeSpotlight(book: newestBook) { container.open(route: .library(tab: 0)) }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, winter ? 10 : 16)
         }
     }
 

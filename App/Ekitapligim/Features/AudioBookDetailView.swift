@@ -13,13 +13,15 @@ struct AudioBookDetailView: View {
     var onPremium: () -> Void
     var onPlayer: () -> Void
     var onFilterCatalog: ((String, String) -> Void)?
+    var onLibrary: (() -> Void)?
     @State private var premiumPresented = false
     @State private var metadataOpen = false
     @State private var descriptionOpen = false
     @State private var selectedAnchor = 0
     init(bookID: Int, repository: AudioRepository, controller: AudioPlaybackController, account: String?,
          onBook: @escaping (Int) -> Void, onLogin: @escaping () -> Void, onPremium: @escaping () -> Void, onPlayer: @escaping () -> Void,
-         onFilterCatalog: ((String, String) -> Void)? = nil) {
+         onFilterCatalog: ((String, String) -> Void)? = nil, onLibrary: (() -> Void)? = nil) {
+        self.onLibrary = onLibrary
         _model = StateObject(wrappedValue: AudioDetailModel(bookID: bookID, repository: repository)); self.controller = controller; self.account = account
         self.onBook = onBook; self.onLogin = onLogin; self.onPremium = onPremium; self.onPlayer = onPlayer; self.onFilterCatalog = onFilterCatalog
     }
@@ -28,22 +30,50 @@ struct AudioBookDetailView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20, pinnedViews: [.sectionHeaders]) {
                     if let detail = model.detail {
-                        hero(detail.book, proxy: proxy)
+                        if winter {
+                            WinterListeningHero(book: detail.book, model: model, signedIn: account != nil,
+                                play: { chapter in
+                                    if account == nil { onLogin() }
+                                    else { play(detail.book, chapterID: chapter) }
+                                }, shelf: shelf, note: {
+                                    play(detail.book)
+                                    controller.noteRequested = true
+                                }, filter: onFilterCatalog)
+                        } else { hero(detail.book, proxy: proxy) }
                         if let error = model.error { AudioErrorView(message: error) { Task { await model.load() } } }
                         Section {
-                            chapters(detail.book).id("audioChapters")
-                                .onAppear { traceDetail("chapters.appear") }
-                            if !detail.book.description.isEmpty { about(detail.book).id("audioAbout") }
-                            if !detail.related.isEmpty { AudioShelfView(title: AudioL10n.text("similar"), books: detail.related, artwork: "audio_shelf_recommended", onBook: onBook).id("audioRelated") }
-                            if !detail.sameAuthor.isEmpty { AudioShelfView(title: AudioL10n.text("sameAuthor"), books: detail.sameAuthor, artwork: "audio_shelf_editor", onBook: onBook,
-                                onBrowse: onFilterCatalog.map { callback in { callback("author", detail.book.author) } }) }
+                            if winter {
+                                winterChapters(detail.book).id("audioChapters")
+                                    .onAppear { traceDetail("chapters.appear") }
+                                winterDetails(detail.book)
+                                if !detail.book.description.isEmpty { about(detail.book).id("audioAbout") }
+                                relatedBooks(detail).id("audioRelated")
+                                if !detail.sameAuthor.isEmpty {
+                                    WinterAudioShelf(title: AudioL10n.text("sameAuthor"), books: detail.sameAuthor, open: onBook)
+                                }
+                            } else {
+                                chapters(detail.book).id("audioChapters")
+                                    .onAppear { traceDetail("chapters.appear") }
+                                if !detail.book.description.isEmpty { about(detail.book).id("audioAbout") }
+                                if !detail.related.isEmpty { AudioShelfView(title: AudioL10n.text("similar"), books: detail.related, artwork: "audio_shelf_recommended", onBook: onBook).id("audioRelated") }
+                                if !detail.sameAuthor.isEmpty { AudioShelfView(title: AudioL10n.text("sameAuthor"), books: detail.sameAuthor, artwork: "audio_shelf_editor", onBook: onBook,
+                                    onBrowse: onFilterCatalog.map { callback in { callback("author", detail.book.author) } }) }
+                            }
                         } header: { anchors(proxy: proxy) }
                     } else if model.loading { ProgressView().frame(maxWidth: .infinity).padding(50) }
                     else if let error = model.error { AudioErrorView(message: error) { Task { await model.load() } } }
                 }.padding(14).padding(.bottom, 28).frame(maxWidth: 900).frame(maxWidth: .infinity)
-            }.background(AudioStyle.paper).accessibilityIdentifier("audio.detail")
+            }.background(winter ? Winter.paper : AudioStyle.paper).accessibilityIdentifier("audio.detail")
                 .accessibilityValue(String(model.bookID))
         }.navigationTitle(AudioL10n.text("detailTitle")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if winter, let onLibrary {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: onLibrary) { Label(AudioL10n.text("library"), systemImage: "bookmark") }
+                            .accessibilityIdentifier("audio.detail.library")
+                    }
+                }
+            }
             .task(id: account) {
                 traceDetail("task.enter")
                 model.activate(account: account); await model.load()
@@ -52,7 +82,32 @@ struct AudioBookDetailView: View {
             .onChange(of: controller.revision) { _, _ in Task { await model.load() } }
             .sheet(isPresented: $premiumPresented) { AudioPremiumAccessView(onPremium: onPremium, onLogin: account == nil ? onLogin : nil) }
     }
-    private func anchors(proxy: ScrollViewProxy) -> some View {
+    @ViewBuilder private func anchors(proxy: ScrollViewProxy) -> some View {
+        if winter {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 20) {
+                    ForEach(Array(sectionAnchors.enumerated()), id: \.offset) { index, item in
+                        Button {
+                            selectedAnchor = index
+                            withAnimation { proxy.scrollTo(item.1, anchor: .top) }
+                        } label: {
+                            Text(AudioL10n.text(item.0)).font(Winter.sans(14, bold: true))
+                                .foregroundStyle(selectedAnchor == index ? Winter.red : Color(hex: 0x516781))
+                                .frame(minHeight: 52)
+                                .overlay(alignment: .bottom) {
+                                    if selectedAnchor == index { Capsule().fill(Winter.red).frame(height: 3) }
+                                }
+                        }.buttonStyle(.plain).accessibilityAddTraits(selectedAnchor == index ? .isSelected : [])
+                    }
+                }
+            }.background(Winter.paper).overlay(alignment: .bottom) { Divider() }
+                .accessibilityElement(children: .contain).accessibilityIdentifier("audio.detail.anchors")
+        } else {
+            classicAnchors(proxy: proxy)
+        }
+    }
+
+    private func classicAnchors(proxy: ScrollViewProxy) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(Array(sectionAnchors.enumerated()), id: \.offset) { index, item in
@@ -84,7 +139,7 @@ struct AudioBookDetailView: View {
     private var sectionAnchors: [(String, String, String)] {
         var anchors = [("chapters", "audioChapters", "headphones")]
         if model.detail?.book.description.isEmpty == false { anchors.append(("about", "audioAbout", "doc.text")) }
-        if model.detail?.related.isEmpty == false { anchors.append(("similar", "audioRelated", "square.grid.2x2")) }
+        if winter || model.detail?.related.isEmpty == false { anchors.append(("similar", "audioRelated", "square.grid.2x2")) }
         return anchors
     }
     private func hero(_ book: AudioBookDTO, proxy: ScrollViewProxy) -> some View {
@@ -97,11 +152,11 @@ struct AudioBookDetailView: View {
                     Label(AudioL10n.text(book.isDemo ? "demo" : "storyVoice"), systemImage: "headphones")
                         .font(.caption2.weight(.bold)).tracking(1).fixedSize(horizontal: false, vertical: true).foregroundStyle(AudioStyle.cream).padding(.horizontal, 14).padding(.vertical, 9)
                         .background(AudioStyle.ink.opacity(0.8)).clipShape(Capsule())
-                    AudioCoverView(book: book, width: 154).padding(.trailing, winter ? 78 : 0).rotationEffect(.degrees(-3)).rotation3DEffect(.degrees(-5), axis: (x: 0, y: 1, z: 0))
+                    AudioCoverView(book: book, width: 154).rotationEffect(.degrees(-3)).rotation3DEffect(.degrees(-5), axis: (x: 0, y: 1, z: 0))
                 }.padding(.bottom, 22).padding(.top, 18)
             }.background {
                 GeometryReader { geometry in
-                    AudioArtwork(name: winter ? "ny_gramofon_990" : book.title.localizedCaseInsensitiveContains("Küçük Prens") ? "audio_detail_prince_landscape" : "audio_story_landscape")
+                    AudioArtwork(name: book.title.localizedCaseInsensitiveContains("Küçük Prens") ? "audio_detail_prince_landscape" : "audio_story_landscape")
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                 }.accessibilityHidden(true)
             }
@@ -208,8 +263,11 @@ struct AudioBookDetailView: View {
             Label(AudioL10n.text("about"), systemImage: "doc.text").font(.system(.title2, design: .serif, weight: .bold))
             Text(book.description).font(.body).foregroundStyle(AudioStyle.muted).lineSpacing(5).lineLimit(descriptionOpen ? nil : 6).textSelection(.enabled)
             Button(AudioL10n.text(descriptionOpen ? "readLess" : "readMore")) { withAnimation { descriptionOpen.toggle() } }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-            laterAction
-        }.padding(20).foregroundStyle(AudioStyle.ink).frame(maxWidth: .infinity, alignment: .leading).background(.white).clipShape(RoundedRectangle(cornerRadius: 22))
+            if !winter { laterAction }
+        }.padding(winter ? 15 : 20).foregroundStyle(winter ? Winter.ink : AudioStyle.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(winter ? Color(hex: 0xFFFEFA) : .white, in: RoundedRectangle(cornerRadius: winter ? 17 : 22))
+            .overlay { if winter { RoundedRectangle(cornerRadius: 17).strokeBorder(Color(hex: 0xEADAC3)) } }
     }
     private func play(_ book: AudioBookDTO, chapterID: Int? = nil) {
         guard account != nil, book.canListen else { premiumPresented = true; return }
@@ -223,6 +281,90 @@ struct AudioBookDetailView: View {
             let acknowledged: Bool
             switch field { case .saved: acknowledged = model.saved; case .favorite: acknowledged = model.favorite; case .later: acknowledged = model.later }
             await controller.acknowledgeShelfChange(bookID: bookID, field: field, value: acknowledged, account: owner)
+        }
+    }
+}
+
+private extension AudioBookDetailView {
+    func listeningPanel<Content: View>(_ key: String, icon: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(AudioL10n.text(key), systemImage: icon).font(Winter.title(19).bold())
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }.font(Winter.sans(13)).foregroundStyle(Winter.ink).padding(15)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(hex: 0xFFFEFA), in: RoundedRectangle(cornerRadius: 17))
+            .overlay { RoundedRectangle(cornerRadius: 17).strokeBorder(Color(hex: 0xEADAC3)) }
+    }
+
+    func winterChapters(_ book: AudioBookDTO) -> some View {
+        listeningPanel("chapters", icon: "headphones") {
+            Text(AudioL10n.format("chapterCount", book.chapters.count) + " · " + book.winterDuration)
+                .foregroundStyle(Color(hex: 0x516781))
+            if book.chapters.isEmpty { Text(WinterL10n.text("listen.noChapters")) }
+            ForEach(Array(book.chapters.enumerated()), id: \.element.id) { index, chapter in
+                if index > 0 { Divider() }
+                let title = chapter.title.isEmpty ? WinterL10n.count("listen.chapter", index + 1) : chapter.title
+                let locked = account == nil || !book.canListen
+                Button { play(book, chapterID: chapter.id) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: locked ? "lock.fill" : "play.fill")
+                            .foregroundStyle(locked ? Winter.ink : Color.white)
+                            .frame(width: 34, height: 34).background(locked ? Color(hex: 0xF3ECDF) : Winter.red, in: Circle())
+                        if dynamicTypeSize.isAccessibilitySize {
+                            VStack(alignment: .leading) { chapterTitle(title); chapterDuration(chapter.duration) }
+                        } else {
+                            chapterTitle(title)
+                            chapterDuration(chapter.duration)
+                        }
+                    }.padding(.vertical, 8).frame(minHeight: 64)
+                        .background(book.state.chapterID == chapter.id ? Color(hex: 0xFFF1D3) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(title).accessibilityValue(AudioPolicy.time(chapter.duration))
+                    .accessibilityIdentifier("audio.detail.chapter.\(chapter.id)")
+            }
+            if book.isDemo { Text(WinterL10n.text("listen.demoHint")).foregroundStyle(Winter.pine) }
+            if book.state.progress > 0 {
+                let percent = min(book.state.progress, 100)
+                ProgressView(value: percent, total: 100).tint(Winter.pine)
+                Text(WinterL10n.count("listen.progress", Int(percent))).foregroundStyle(Winter.pine)
+            }
+        }
+    }
+
+    func winterDetails(_ book: AudioBookDTO) -> some View {
+        listeningPanel("metadata", icon: "book") {
+            if let voice = book.winterVoice { detailRow(AudioL10n.text("narrator"), voice) }
+            detailRow(AudioL10n.text("publisher"), book.publisher)
+            detailRow(WinterL10n.text("listen.year"), book.publicationDate)
+            detailRow(WinterL10n.text("listen.duration"), book.winterDuration)
+            detailRow(AudioL10n.text("language"), book.language)
+            if !book.categories.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(book.categories) { category in
+                            Button { onFilterCatalog?("category", String(category.id)) } label: {
+                                Text(category.title).padding(.horizontal, 12).frame(minHeight: 44)
+                                    .background(Color(hex: 0xF8EFD9), in: Capsule())
+                            }.buttonStyle(.plain).disabled(onFilterCatalog == nil)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder func detailRow(_ label: String, _ value: String) -> some View {
+        if !value.isEmpty {
+            LabeledContent(label) { Text(value).fontWeight(.semibold).multilineTextAlignment(.trailing) }
+        }
+    }
+
+    @ViewBuilder func relatedBooks(_ detail: AudioDetailDTO) -> some View {
+        if detail.related.isEmpty {
+            listeningPanel("similar", icon: "headphones") { Text(WinterL10n.text("listen.noSimilar")) }
+        } else {
+            WinterAudioShelf(title: AudioL10n.text("similar"), books: detail.related, open: onBook)
         }
     }
 }

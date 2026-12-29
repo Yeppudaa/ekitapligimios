@@ -54,6 +54,7 @@ private struct AudioAnnotationAnchor: Identifiable {
 
 @MainActor
 struct AudioPlayerView: View {
+    @Environment(\.winter) private var winter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var controller: AudioPlaybackController
     var onBook: (Int) -> Void
@@ -137,7 +138,7 @@ struct AudioPlayerView: View {
         }.foregroundStyle(AudioStyle.ink).padding(18)
             .background {
                 GeometryReader { geometry in
-                    AudioArtwork(name: controller.book?.title.localizedCaseInsensitiveContains("Küçük Prens") == true ? "audio_moon_landscape" : "audio_story_landscape")
+                    AudioArtwork(name: winter ? "ny_ses_1120" : controller.book?.title.localizedCaseInsensitiveContains("Küçük Prens") == true ? "audio_moon_landscape" : "audio_story_landscape")
                         .frame(width: geometry.size.width, height: min(540, geometry.size.height)).clipped()
                     LinearGradient(colors: [AudioStyle.cream.opacity(0.15), AudioStyle.cream.opacity(0.92), AudioStyle.cream], startPoint: .top, endPoint: .bottom)
                 }

@@ -133,12 +133,9 @@ struct MembershipAvatar: View {
     var foreground: Color = EKitapligimPalette.teal
 
     var body: some View {
-        if winter && tier != .member {
-            EKAvatar(urlString: urlString, username: username, size: size * 0.76,
-                     background: background, foreground: foreground)
-                .clipShape(Circle())
-                .frame(width: size, height: size)
-                .overlay { Image(tier == .vip ? "ny_vip_frame" : "ny_premium_frame").resizable().scaledToFit().accessibilityHidden(true) }
+        if winter {
+            WinterReaderPhoto(name: username, avatar: urlString, size: size, admin: false,
+                              vip: tier == .vip, premium: tier == .premium)
         } else { standard }
     }
 

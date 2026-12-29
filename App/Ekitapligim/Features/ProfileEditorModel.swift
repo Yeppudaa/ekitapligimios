@@ -12,6 +12,7 @@ struct ProfileEditorFields: Equatable, Sendable {
 @MainActor
 final class ProfileEditorModel: ObservableObject {
     typealias Save = @Sendable (ProfileEditorFields) async throws -> ProfileDTO
+    typealias Remove = @Sendable (ProfileImageKind) async throws -> Void
     typealias Upload = @Sendable (ProfileImageKind, Data) async throws -> Void
     static let maxImageBytes = 12 * 1024 * 1024
 
@@ -29,8 +30,10 @@ final class ProfileEditorModel: ObservableObject {
     private var generation = UUID()
     private var saveProfile: Save?
     private var uploadPhoto: Upload?
+    private var removePhoto: Remove?
+    @Published private(set) var removingKind: ProfileImageKind?
     private var sessionIsCurrent: @MainActor () -> Bool = { false }
-    var isBusy: Bool { isSaving || uploadingKind != nil }
+    var isBusy: Bool { isSaving || uploadingKind != nil || removingKind != nil }
     var canSave: Bool { loadedFields && sessionIsCurrent() && profile?.canEdit != false && !isBusy }
     var canUploadAvatar: Bool { loadedFields && sessionIsCurrent() && profile?.canUploadAvatar != false && !isBusy }
     var canUploadBanner: Bool { loadedFields && sessionIsCurrent() && profile?.canUploadBanner != false && !isBusy }
@@ -43,21 +46,22 @@ final class ProfileEditorModel: ObservableObject {
         }, upload: { kind, data in
             _ = try await repository.uploadImage(kind: kind,
                 fileName: kind == .avatar ? "avatar.jpg" : "banner.jpg", mimeType: "image/jpeg", data: data)
-        }, isCurrentSession: isCurrentSession)
+        }, remove: { try await repository.removeImage(kind: $0) }, isCurrentSession: isCurrentSession)
     }
 
-    func configure(profile: ProfileDTO?, sessionID: UUID, save: @escaping Save, upload: @escaping Upload,
+    func configure(profile: ProfileDTO?, sessionID: UUID, save: @escaping Save, upload: @escaping Upload, remove: Remove? = nil,
                    isCurrentSession: @escaping @MainActor () -> Bool = { true }) {
         if self.sessionID != sessionID || (self.profile != nil && self.profile?.id != profile?.id) {
             generation = UUID()
             loadedFields = false
             about = ""; location = ""; website = ""; activityVisible = true
-            isSaving = false; uploadingKind = nil; errorMessage = nil; uploadError = nil
+            isSaving = false; removingKind = nil; uploadingKind = nil; errorMessage = nil; uploadError = nil
         }
         self.sessionID = sessionID
         self.profile = profile
         saveProfile = save
         uploadPhoto = upload
+        removePhoto = remove
         sessionIsCurrent = isCurrentSession
         // A media upload refreshes the server profile. Never overwrite the unsaved draft.
         if !loadedFields, let profile {
@@ -96,6 +100,31 @@ final class ProfileEditorModel: ObservableObject {
             guard generation == requestID, sessionIsCurrent(), !Task.isCancelled else { return nil }
             errorMessage = L10n.profileEditSaveFailed
             return nil
+        }
+    }
+
+    func hasPhoto(_ kind: ProfileImageKind) -> Bool {
+        let value = kind == .avatar ? profile?.avatarUrl : profile?.bannerUrl
+        guard let value, let url = URL(string: value), url.scheme == "https", url.host != nil else { return false }
+        return loadedFields && sessionIsCurrent()
+    }
+
+    func remove(kind: ProfileImageKind, refresh: () async -> Void) async -> Bool {
+        guard !isBusy, hasPhoto(kind), let removePhoto else { return false }
+        let requestID = generation
+        removingKind = kind
+        uploadError = nil
+        defer { if requestID == generation { removingKind = nil } }
+        do {
+            try await removePhoto(kind)
+            guard requestID == generation, sessionIsCurrent(), !Task.isCancelled else { return false }
+            await refresh()
+            return requestID == generation && sessionIsCurrent() && !Task.isCancelled
+        } catch {
+            if requestID == generation && sessionIsCurrent() && !Task.isCancelled {
+                uploadError = AccountL10n.text("media.failed")
+            }
+            return false
         }
     }
 

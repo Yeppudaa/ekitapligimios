@@ -843,6 +843,7 @@ public struct LiveActivityItemDTO: Decodable, Equatable, Identifiable, Sendable 
     public let appRoute: String?
     public let targetUrl: String?
     public let audioBookId: String?
+    public let requestId: String?
     public let contentType: String?
 
     public init(from decoder: Decoder) throws {
@@ -859,6 +860,7 @@ public struct LiveActivityItemDTO: Decodable, Equatable, Identifiable, Sendable 
         self.appRoute = try container.decodeIfPresent(String.self, forKey: .appRoute)
         self.targetUrl = try container.decodeIfPresent(String.self, forKey: .targetUrl)
         self.audioBookId = try container.decodeFlexibleStringIfPresent(forKey: .audioBookId)
+        self.requestId = try? container.decodeFlexibleStringIfPresent(forKey: .requestId)
         self.contentType = try container.decodeIfPresent(String.self, forKey: .contentType)
     }
 
@@ -897,6 +899,7 @@ public struct LiveActivityItemDTO: Decodable, Equatable, Identifiable, Sendable 
         case appRoute
         case targetUrl
         case audioBookId
+        case requestId
         case contentType
     }
 }

@@ -13,11 +13,16 @@ struct CatalogView: View {
     @State private var editorialSpotlight: BookDTO?
     @Environment(\.winter) private var winter
     @State private var heroExpanded = true
+    @FocusState private var winterSearchFocused: Bool
     @State private var showingReadingHelp = false
     @State private var books: [BookDTO] = []
     @State private var categories: [ForumDTO] = BookCategoryCatalog.sorted(BookCategoryCatalog.defaults)
     @State private var query = ""
     @State private var filters = CatalogFilters()
+    @State private var selection = CatalogSelection()
+    private var displayedBooks: [BookDTO] {
+        winter ? selection.books(books, query: query) : books
+    }
     @State private var currentPage = 1
     @State private var lastPage = 1
     @State private var totalBooks = 0
@@ -68,9 +73,14 @@ struct CatalogView: View {
             ZStack {
                 if winter { Winter.paper.ignoresSafeArea() }
                 else { EKitapligimPageBackground() }
+                ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 18) {
-                        if winter { winterHeader } else {
+                        if winter {
+                            winterIntro(proxy).id("catalog.intro")
+                            winterGenres
+                            winterHeader.id("catalog.tools")
+                        } else {
                             catalogHero
                             categoryChips
                         }
@@ -83,13 +93,23 @@ struct CatalogView: View {
                         catalogBookArea
                         loadMoreButton
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, winter ? 10 : 16)
                     .padding(.bottom, 28)
                     .floatingLauncherClearance()
 
                 }
                 .refreshable { await load(reset: true) }
                 .accessibilityIdentifier("catalog.scroll")
+                .onChange(of: container.isCatalogSearchPresented, initial: true) { _, active in
+                    if winter && active {
+                        proxy.scrollTo("catalog.intro", anchor: .top)
+                        winterSearchFocused = true
+                    }
+                }
+                .onChange(of: winterSearchFocused) { _, focused in
+                    if winter { container.isCatalogSearchPresented = focused }
+                }
+                }
             }
             .navigationTitle(L10n.catalogTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -97,31 +117,28 @@ struct CatalogView: View {
             .toolbarBackground(winter ? Winter.navy : Color(red: 251 / 255, green: 254 / 255, blue: 254 / 255), for: .navigationBar)
             .toolbarBackground(winter ? .visible : .automatic, for: .navigationBar)
             .toolbarColorScheme(winter ? .dark : nil, for: .navigationBar)
-            .searchable(
-                text: $query,
-                isPresented: $container.isCatalogSearchPresented,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: L10n.catalogSearchPrompt
-            )
+            .modifier(CatalogClassicSearch(winter: winter, query: $query, presented: $container.isCatalogSearchPresented))
             .tint(EKitapligimPalette.teal)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        displayModeRawValue = displayMode.toggled.rawValue
-                    } label: {
-                        Image(systemName: displayMode == .list ? "square.grid.2x2" : "list.bullet")
-                            .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.teal)
+                if !winter || dynamicTypeSize.isAccessibilitySize {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            displayModeRawValue = displayMode.toggled.rawValue
+                        } label: {
+                            Image(systemName: displayMode == .list ? "square.grid.2x2" : "list.bullet")
+                                .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.teal)
+                        }
+                        .accessibilityLabel(displayMode == .list ? L10n.catalogShowGrid : L10n.catalogShowList)
+                        .accessibilityIdentifier("catalog.displayMode")
                     }
-                    .accessibilityLabel(displayMode == .list ? L10n.catalogShowGrid : L10n.catalogShowList)
-                    .accessibilityIdentifier("catalog.displayMode")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showingFilters = true } label: {
-                        Image(systemName: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                            .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.teal)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showingFilters = true } label: {
+                            Image(systemName: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                                .foregroundStyle(winter ? Winter.gold : EKitapligimPalette.teal)
+                        }
+                        .accessibilityLabel(L10n.catalogFiltersTitle)
+                        .accessibilityIdentifier("catalog.filters")
                     }
-                    .accessibilityLabel(L10n.catalogFiltersTitle)
-                    .accessibilityIdentifier("catalog.filters")
                 }
                 if let onOpenMenu {
                     EKitapligimMenuToolbarItem(action: onOpenMenu)
@@ -160,55 +177,191 @@ struct CatalogView: View {
                             Task { await load(reset: true) }
                         })).padding(14)
                     }
-                    .navigationTitle(WinterL10n.text("allGenres"))
+                    .navigationTitle(WinterL10n.text("cat.all"))
+                    .toolbarBackground(Winter.navy, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbarColorScheme(.dark, for: .navigationBar)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.commonClose) { pickingCategory = false } } }
                 }
             }
             .sheet(isPresented: $showingFilters) {
+                if winter {
+                    WinterCatalogFilters(categories: categories, query: query, category: filters.categoryID,
+                                         length: selection.length) { text, category, length in
+                        let changed = query != text || category != filters.categoryID
+                        let clearing = !query.isEmpty && text.isEmpty
+                        query = text
+                        filters.categoryID = category
+                        selection.length = length
+                        showingFilters = false
+                        if changed && !clearing { Task { await load(reset: true) } }
+                    }
+                } else {
                 CatalogFiltersView(filters: filters, categories: categories) { updated in
                     filters = updated
                     showingFilters = false
                     Task { await load(reset: true) }
                 }
+                }
             }
+    }
+
+    private func winterIntro(_ proxy: ScrollViewProxy) -> some View {
+        let count = [totalBooks > 0 ? WinterL10n.count("feed.books", totalBooks) : "",
+                     categories.isEmpty ? "" : WinterL10n.count("cat.categories", categories.count)]
+            .filter { !$0.isEmpty }.joined(separator: "   ◆   ")
+        return WinterScene(art: "ny_kutuphane_1080", kicker: count, title: WinterL10n.text("cat.discover"),
+                           accent: WinterL10n.text("cat.discoverEnd"), subtitle: "", aspect: 2.32) {
+            HStack(spacing: 6) {
+                TextField(WinterL10n.text("cat.hint"), text: $query)
+                    .focused($winterSearchFocused).font(Winter.sans(13)).autocorrectionDisabled()
+                    .submitLabel(.search).accessibilityIdentifier("catalog.search")
+                    .onSubmit { withAnimation { proxy.scrollTo("catalog.tools", anchor: .top) } }
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle").frame(width: 34, height: 44) }
+                        .accessibilityLabel(L10n.commonClose)
+                }
+                Button {
+                    winterSearchFocused = false
+                    Task { await load(reset: true) }
+                    withAnimation { proxy.scrollTo("catalog.tools", anchor: .top) }
+                } label: {
+                    Image(systemName: "magnifyingglass").frame(width: 40, height: 40)
+                        .background(Winter.gold, in: Circle())
+                }.accessibilityLabel(L10n.catalogSearchPrompt)
+            }.foregroundStyle(Winter.ink).padding(.leading, 14).padding(.trailing, 4)
+                .frame(minHeight: 48).background(.white, in: Capsule())
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { winterLinks }.fixedSize()
+                VStack(spacing: 0) { winterLinks }
+            }.font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
+        }.padding(.top, 10).buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var winterLinks: some View {
+        Button(WinterL10n.text("cat.random")) {
+            if let book = displayedBooks.randomElement() ?? editorialSpotlight { detailID = book.id }
+            else { pickingCategory = true }
+        }.frame(minHeight: 44)
+        Button(WinterL10n.text("cat.advanced")) { showingFilters = true }.frame(minHeight: 44)
+        Button(WinterL10n.text("cat.help")) { showingReadingHelp = true }.frame(minHeight: 44)
+    }
+
+    private var winterGenres: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button { pickingCategory = true } label: {
+                    Label(WinterL10n.text("cat.all"), systemImage: "square.grid.2x2")
+                        .font(Winter.title(14).bold()).padding(.horizontal, 12).frame(minHeight: 46)
+                        .foregroundStyle(filters.categoryID.isEmpty ? Winter.cream : Winter.ink)
+                        .background(filters.categoryID.isEmpty ? Winter.navy : Winter.cream, in: RoundedRectangle(cornerRadius: 12))
+                }.accessibilityIdentifier("catalog.categories")
+                ForEach(categories) { forum in
+                    let selected = filters.categoryID == forum.id
+                    Button {
+                        filters.categoryID = forum.id
+                        Task { await load(reset: true) }
+                    } label: {
+                        Text(forum.title).font(Winter.title(14).bold()).foregroundStyle(selected ? Winter.cream : Winter.ink)
+                            .padding(.leading, 12).padding(.trailing, selected ? 12 : 48).frame(minHeight: 46)
+                            .background {
+                                if !selected, UIImage(named: "ny_genre_id_" + forum.id) != nil {
+                                    WinterArtwork(name: "ny_genre_id_" + forum.id, focus: 1)
+                                        .overlay(LinearGradient(colors: [Winter.cream, Winter.cream.opacity(0.94), .clear],
+                                                                startPoint: .leading, endPoint: .trailing))
+                                } else { selected ? Winter.navy : Winter.cream }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Winter.edge) }
+                    }.accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }.buttonStyle(.plain)
+        }
     }
 
     private var winterHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "bookmark.fill").foregroundStyle(Winter.gold)
-                Text(filters.categoryID.isEmpty ? WinterL10n.text("allBooks") : selectedCategoryTitle)
-                    .font(Winter.title(20)).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Image(systemName: "bookmark.fill").font(.title).foregroundStyle(Winter.red)
+                    .overlay(Image(systemName: "star.fill").font(.caption2).foregroundStyle(Winter.gold))
+                    .offset(y: -7)
+                Group {
+                    if !query.isEmpty { Text(WinterL10n.text("cat.results")) }
+                    else if !filters.categoryID.isEmpty { Text(selectedCategoryTitle) }
+                    else {
+                        Text(WinterL10n.text("cat.first") + " ")
+                          + Text(WinterL10n.text("cat.tail")).font(Winter.title(19, italic: true)).foregroundColor(Winter.gold)
+                    }
+                }.font(Winter.title(19).bold()).fixedSize(horizontal: false, vertical: true)
                 Text(formattedTotalBooks).font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("catalog.scenicHero")
+                    .padding(.horizontal, 8).padding(.vertical, 3).overlay { Capsule().strokeBorder(Winter.edge) }
+                Spacer(minLength: 0)
+            }.accessibilityElement(children: .contain).accessibilityIdentifier("catalog.scenicHero")
+            if dynamicTypeSize.isAccessibilitySize {
+                orderMenu
+            } else {
             ViewThatFits(in: .horizontal) {
-                HStack { catalogControls }
-                VStack(alignment: .leading) { catalogControls }
+                HStack(spacing: 6) { filterButton; orderMenu; displayControls }.fixedSize()
+                HStack(spacing: 6) { filterButton.labelStyle(.iconOnly); orderMenu; displayControls }
+                    .fixedSize()
+                VStack { HStack { filterButton; displayControls }; orderMenu }
+            }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background { WinterArtwork(name: "ny_kalem_990").overlay(Winter.night.opacity(0.59)) }
+        .buttonStyle(.plain).foregroundStyle(Winter.cream).padding(10)
+        .background {
+            GeometryReader { proxy in
+                ZStack(alignment: .topTrailing) {
+                    LinearGradient(colors: [Color(hex: 0x051325), Color(hex: 0x102E4C), Color(hex: 0x031329)],
+                                   startPoint: .leading, endPoint: .trailing)
+                    WinterArtwork(name: "ny_stars").opacity(0.38)
+                    Image("ny_kalem_990").resizable().scaledToFit().frame(width: min(proxy.size.width * 0.38, 205))
+                        .blendMode(.screen).padding(.trailing, 10).padding(.top, 8).accessibilityHidden(true)
+                }.compositingGroup()
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 18)).padding(.top, 10)
-        .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder private var catalogControls: some View {
-        Button { pickingCategory = true } label: {
-            Label(WinterL10n.text("genres"), systemImage: "square.grid.2x2")
-                .font(Winter.sans(13, bold: true)).padding(.horizontal, 10).frame(minHeight: 44)
-                .foregroundStyle(Winter.navy).background(Winter.gold, in: RoundedRectangle(cornerRadius: 11))
-        }.buttonStyle(.plain).accessibilityIdentifier("catalog.categories")
-        Picker(L10n.catalogFilterOrder, selection: Binding(get: { filters.order }, set: { value in
-            filters.order = value
-            Task { await load(reset: true) }
-        })) {
-            Text(L10n.catalogOrderLatest).tag("latest")
-            Text(L10n.catalogOrderPopular).tag("popular")
-            Text(L10n.catalogOrderRated).tag("rated")
-        }.pickerStyle(.menu).tint(.white).frame(minHeight: 44)
+    private var filterButton: some View {
+        Button { showingFilters = true } label: {
+            Label(WinterL10n.text("cat.filter"), systemImage: "slider.horizontal.3")
+                .font(Winter.sans(12, bold: true)).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 45)
+                .foregroundStyle(Winter.ink).background(Winter.gold, in: RoundedRectangle(cornerRadius: 11))
+        }.accessibilityIdentifier("catalog.filters")
+    }
+
+    private var orderMenu: some View {
+        Picker(L10n.catalogFilterOrder, selection: $selection.order) {
+            ForEach(CatalogSelection.Order.allCases, id: \.rawValue) { value in
+                Text(WinterL10n.text("cat.sort." + value.rawValue)).tag(value)
+            }
+        }.pickerStyle(.menu).font(Winter.sans(12, bold: true)).tint(Winter.cream)
+            .frame(maxWidth: .infinity, minHeight: 45).background(Color(hex: 0x112E49), in: RoundedRectangle(cornerRadius: 11))
+            .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0x546680)) }
+    }
+
+    @ViewBuilder private var displayControls: some View {
+        Button { displayModeRawValue = displayMode.toggled.rawValue } label: {
+            HStack(spacing: 0) {
+                displayIcon("square.grid.2x2.fill", selected: displayMode == .grid)
+                displayIcon("list.bullet", selected: displayMode == .list)
+            }.padding(3).background(Color(hex: 0x112E49), in: RoundedRectangle(cornerRadius: 11))
+                .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(Color(hex: 0x546680)) }
+        }.accessibilityLabel(displayMode == .list ? L10n.catalogShowGrid : L10n.catalogShowList)
+            .accessibilityIdentifier("catalog.displayMode")
+        if container.assistantModel.bootstrap?.enabled != false {
+            Button { container.open(route: .aiAssistant(bookID: nil)) } label: {
+                Image("ny_assistant_avatar").resizable().scaledToFit().frame(width: 34, height: 34)
+                    .padding(2).background(Winter.cream, in: Circle()).frame(width: 44, height: 44)
+            }.accessibilityLabel(AIL10n.text("title"))
+        }
+    }
+
+    private func displayIcon(_ symbol: String, selected: Bool) -> some View {
+        Image(systemName: symbol).frame(width: 34, height: 39).foregroundStyle(selected ? Winter.ink : Winter.gold)
+            .background(selected ? Winter.cream : .clear, in: RoundedRectangle(cornerRadius: 9))
     }
 
     private var catalogHero: some View {
@@ -449,7 +602,7 @@ struct CatalogView: View {
                 .accessibilityIdentifier("catalog.retry")
             }
             .frame(minHeight: 220)
-        } else if books.isEmpty && !isLoading && !isRefreshing {
+        } else if displayedBooks.isEmpty && !isLoading && !isRefreshing {
             ContentUnavailableView(
                 L10n.catalogEmptyTitle,
                 systemImage: "magnifyingglass",
@@ -469,41 +622,28 @@ struct CatalogView: View {
     private var catalogGridOrList: some View {
         switch dynamicTypeSize.isAccessibilitySize ? CatalogDisplayMode.list : displayMode {
         case .list:
-            ForEach(books) { book in
-                NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookRow(book: book) }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("catalog.book.\(book.id)")
-                    .overlay(alignment: .topLeading) {
-                        if winter {
-                            Button { preview = book } label: {
-                                Image(systemName: "eye.fill").foregroundStyle(Winter.navy)
-                                    .frame(width: 34, height: 34).background(.white, in: Circle())
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain).accessibilityLabel(WinterL10n.text("quick"))
-                            .accessibilityIdentifier("winter.preview." + book.id)
-                        }
-                    }
+            ForEach(displayedBooks) { book in
+                if winter {
+                    WinterCatalogItem(book: book, list: true) { preview = book }
+                } else {
+                    NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookRow(book: book) }
+                        .buttonStyle(.plain).accessibilityIdentifier("catalog.book.\(book.id)")
+                }
             }
         case .grid:
+            let favorites = Set(winter ? container.favoriteBooks.map(\.bookId) : [])
+            let downloads = Set(winter ? container.downloadedBooks.map(\.bookId) : [])
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 118, maximum: 180), spacing: 14)],
+                columns: [GridItem(.adaptive(minimum: winter ? 142 : 118, maximum: winter ? 220 : 180), spacing: 14, alignment: .top)],
                 spacing: 18
             ) {
-                ForEach(books) { book in
-                    NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookGridItem(book: book) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("catalog.book.\(book.id)")
-                    .overlay(alignment: .topLeading) {
-                        if winter {
-                            Button { preview = book } label: {
-                                Image(systemName: "eye.fill").foregroundStyle(Winter.navy)
-                                    .frame(width: 34, height: 34).background(.white, in: Circle())
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain).accessibilityLabel(WinterL10n.text("quick"))
-                            .accessibilityIdentifier("winter.preview." + book.id)
-                        }
+                ForEach(displayedBooks) { book in
+                    if winter {
+                        WinterCatalogItem(book: book, list: false, favorite: favorites.contains(book.id),
+                                          downloaded: downloads.contains(book.id)) { preview = book }
+                    } else {
+                        NavigationLink { BookDetailDestination(bookIDString: book.id) } label: { BookGridItem(book: book) }
+                            .buttonStyle(.plain).accessibilityIdentifier("catalog.book.\(book.id)")
                     }
                 }
             }
@@ -999,5 +1139,18 @@ private extension String {
     var nilIfBlank: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+private struct CatalogClassicSearch: ViewModifier {
+    let winter: Bool
+    @Binding var query: String
+    @Binding var presented: Bool
+    func body(content: Content) -> some View {
+        if winter { content }
+        else {
+            content.searchable(text: $query, isPresented: $presented,
+                               placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.catalogSearchPrompt)
+        }
     }
 }

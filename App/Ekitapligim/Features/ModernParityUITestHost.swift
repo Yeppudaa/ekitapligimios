@@ -158,7 +158,7 @@ struct ModernParityUITestHost: View {
                         AudioBooksView(repository: audioRepository, controller: audioController,
                             account: guest ? nil : ModernParityTokenStore.username,
                             onBook: { audioID = $0 }, onLibrary: { audioLibrary = true },
-                            onLogin: {}, onPremium: {})
+                            onLogin: {}, onPremium: {}, onPlayer: { audioPlayer = true })
                     }
                 }
                 .navigationDestination(item: $audioID) { id in audioDetail(id, repository: audioRepository, controller: audioController) }
@@ -171,7 +171,7 @@ struct ModernParityUITestHost: View {
     private func audioDetail(_ id: Int, repository: AudioRepository, controller: AudioPlaybackController) -> some View {
         AudioBookDetailView(bookID: id, repository: repository, controller: controller,
             account: guest ? nil : ModernParityTokenStore.username, onBook: { audioID = $0 },
-            onLogin: {}, onPremium: {}, onPlayer: { audioPlayer = true })
+            onLogin: {}, onPremium: {}, onPlayer: { audioPlayer = true }, onLibrary: { audioLibrary = true })
     }
     private func audioLibraryView(repository: AudioRepository, controller: AudioPlaybackController) -> some View {
         AudioLibraryView(repository: repository, controller: controller,
@@ -201,6 +201,19 @@ private final class ModernParityProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         guard let url = request.url else { client?.urlProtocol(self, didFailWithError: URLError(.badURL)); return }
+        if url.host == "portrait.invalid", url.path == "/reader.png" {
+            deliver(url: url, status: 200, headers: ["Content-Type": "image/png"],
+                    data: ModernParityAgendaMediaFixture.photo)
+            return
+        }
+        if ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] == "profile",
+           request.httpMethod == "POST", url.path == "/iyzico/mobil-abonelik" || url.path == "/mobil-hesap/index.php" {
+            let options = #"{"optional":["newsletter","connected","signature","applications","books","audio","bookmarks"]}"#
+            let privacy = #"{"owner":"900001","section":"privacy","page":1,"more":false,"values":{"visible":"1","activity_visible":"1","allow_view_profile":"members"},"items":[]}"#
+            let payload = url.path == "/mobil-hesap/index.php" ? privacy : options
+            deliver(url: url, status: 200, headers: ["Content-Type": "application/json"], data: Data(payload.utf8))
+            return
+        }
         if ProcessInfo.processInfo.environment["MODERN_PARITY_SCREEN"] == "membership-review",
            url.path == "/iyzico/mobil" || url.path == "/iyzico/mobil-abonelik" {
             let payload: String
@@ -626,6 +639,15 @@ private enum ModernParityPayload {
         item["room_id"] = 4
         item["user_id"] = 900002
         item["username"] = "Ada"
+        if ProcessInfo.processInfo.environment["MODERN_PARITY_WINTER"] == "1" {
+            let role = value % 3
+            item["user_id"] = 900002 + role
+            item["username"] = ["Ada", "Ece", "Nil"][role]
+            item["avatar_url"] = "https://portrait.invalid/reader.png"
+            item["is_admin"] = role == 0
+            item["is_vip_supporter"] = role == 1
+            item["is_premium"] = role == 2
+        }
         item["message"] = "\(value). mesaj · Kitaplar üzerine yeni bir sohbet. Uzun cümleler dar ekranda da rahat okunmalı."
         item["can_quote"] = true
         item["can_react"] = true

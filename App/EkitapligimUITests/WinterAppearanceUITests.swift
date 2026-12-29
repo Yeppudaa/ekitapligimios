@@ -80,6 +80,22 @@ final class WinterAppearanceUITests: XCTestCase {
         capture(app, "winter-catalog")
     }
 
+    func testDrawerCommunityKeepsRequestsAndMembersWithoutForum() {
+        for winter in [true, false] {
+            let app = launch(winter: winter)
+            let open = app.buttons["shell.menu"]
+            XCTAssertTrue(open.waitForExistence(timeout: 5))
+            open.tap()
+            let drawer = app.scrollViews["modern-menu-scroll"]
+            XCTAssertTrue(drawer.waitForExistence(timeout: 5))
+            reveal(app.buttons["modern-menu-members"], in: drawer)
+            XCTAssertTrue(app.buttons["modern-menu-requests"].exists)
+            XCTAssertFalse(drawer.buttons["modern-menu-forum"].exists)
+            capture(app, winter ? "winter-menu-community" : "classic-menu-community")
+            app.terminate()
+        }
+    }
+
     func testClassicAppearanceRemainsAvailable() {
         let app = launch(winter: false)
         XCTAssertTrue(app.buttons["home.search"].waitForExistence(timeout: 8))
@@ -99,7 +115,10 @@ final class WinterAppearanceUITests: XCTestCase {
         catalog.tap()
         XCTAssertTrue(app.scrollViews["catalog.scroll"].waitForExistence(timeout: 8))
         capture(app, "winter-books")
-        app.buttons["catalog.categories"].tap()
+        let categories = app.buttons["catalog.categories"]
+        for _ in 0..<4 where !categories.isHittable { app.scrollViews["catalog.scroll"].swipeUp() }
+        XCTAssertTrue(categories.isHittable)
+        categories.tap()
         XCTAssertTrue(app.textFields["catalog.category.search"].waitForExistence(timeout: 5))
         capture(app, "winter-categories")
         app.buttons["Kapat"].firstMatch.tap()
@@ -135,6 +154,136 @@ final class WinterAppearanceUITests: XCTestCase {
         XCTAssertFalse(pay.isEnabled)
         invoice.swipeUp()
         capture(app, "winter-consent")
+        let back = app.buttons["membership.back"]
+        for _ in 0..<6 where !back.isHittable { invoice.swipeDown() }
+        XCTAssertTrue(back.isHittable)
+        back.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        for _ in 0..<6 where !card.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(card.isHittable)
+        card.tap()
+        XCTAssertTrue(app.textFields["membership.name"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.scrollViews.matching(identifier: "membership.scroll").count, 1)
+        XCTAssertFalse(app.buttons["membership.pay"].isEnabled)
+        capture(app, "winter-invoice-reopened")
+    }
+
+    func testWinterRequestBoard() {
+        let app = launch(screen: "requests")
+        let scroll = app.scrollViews["requests.scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 12))
+        capture(app, "winter-requests")
+        let arrived = app.buttons["requests.filter.ACQUIRED"]
+        for _ in 0..<5 where !arrived.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(arrived.isHittable)
+        arrived.tap()
+        XCTAssertTrue(arrived.isSelected)
+        capture(app, "winter-request-cards")
+    }
+
+    func testWinterFeedFilters() {
+        let app = launch(screen: "live")
+        let scroll = app.scrollViews["live.scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        capture(app, "winter-feed")
+        let audio = app.buttons["live.filter.audio"]
+        for _ in 0..<4 where !audio.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(audio.isHittable)
+        audio.tap()
+        XCTAssertTrue(audio.isSelected)
+        capture(app, "winter-feed-audio")
+    }
+
+    func testWinterAudioAndProfile() {
+        let app = launch(screen: "audio")
+        XCTAssertTrue(app.textFields["audio.filter.query"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["audio.filter.toggle"].exists)
+        capture(app, "winter-audio")
+        app.scrollViews["audio.catalog"].swipeUp()
+        capture(app, "winter-records")
+        app.terminate()
+        let profile = launch(screen: "profile")
+        XCTAssertTrue(profile.buttons["profile.manage"].waitForExistence(timeout: 10))
+        capture(profile, "winter-profile")
+        profile.buttons["profile.manage"].tap()
+        XCTAssertTrue(profile.buttons["account.details"].waitForExistence(timeout: 8))
+        capture(profile, "winter-profile-menu")
+        let search = profile.textFields["account.search"]
+        search.tap()
+        search.typeText("gizlilik")
+        XCTAssertTrue(profile.buttons["account.privacy"].waitForExistence(timeout: 5))
+        XCTAssertFalse(profile.buttons["account.details"].exists)
+        capture(profile, "winter-account-search")
+        profile.buttons["account.privacy"].tap()
+        let visibility = profile.switches["account.field.visible"]
+        XCTAssertTrue(visibility.waitForExistence(timeout: 5))
+        let save = profile.buttons["account.save"]
+        XCTAssertFalse(save.isEnabled)
+        visibility.tap()
+        XCTAssertTrue(save.isEnabled)
+        visibility.tap()
+        XCTAssertFalse(save.isEnabled)
+        capture(profile, "winter-account-privacy")
+    }
+
+    func testWinterAudioDetail() {
+        let app = launch(screen: "audio-detail")
+        let page = app.scrollViews["audio.detail"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        XCTAssertTrue(page.staticTexts["audio.detail.title"].waitForExistence(timeout: 10))
+        capture(app, "winter-audio-detail")
+        reveal(page.buttons["audio.detail.listen"].firstMatch, in: page)
+        reveal(page.buttons["audio.detail.chapter.1010"].firstMatch, in: page)
+        XCTAssertTrue(app.descendants(matching: .any)["audio.detail.anchors"].firstMatch.exists)
+        capture(app, "winter-audio-chapters")
+    }
+
+    func testWinterChatHeaderAndComposer() {
+        let app = launch(screen: "chat")
+        let refresh = app.buttons["chat.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["chat-transcript"].waitForExistence(timeout: 10))
+        capture(app, "winter-chat")
+        let reply = app.buttons["chat.daily.reply"]
+        if reply.isHittable && reply.isEnabled {
+            reply.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            capture(app, "winter-chat-draft")
+        }
+    }
+
+    func testWinterAgendaComposerAndFilters() {
+        let app = launch(screen: "agenda")
+        let scroll = app.scrollViews["agenda.feed.scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        let quotation = app.buttons["agenda.compose.quotation"]
+        reveal(quotation, in: scroll)
+        for type in ["book", "quotation", "review", "progress"] {
+            XCTAssertTrue(app.buttons["agenda.compose." + type].exists)
+        }
+        capture(app, "winter-agenda")
+        quotation.tap()
+        let close = app.buttons["agenda.composer.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["agenda.composer.type.quotation"].isSelected)
+        close.tap()
+        let review = app.buttons["agenda.filter.review"]
+        reveal(review, in: scroll)
+        review.tap()
+        XCTAssertTrue(review.isSelected)
+        capture(app, "winter-agenda-reviews")
+    }
+
+    func testWinterDirectorySelections() {
+        for screen in ["authors", "publishers"] {
+            let app = launch(screen: screen)
+            let shuffle = app.buttons["directory.shuffle"]
+            XCTAssertTrue(shuffle.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["directory.next"].exists)
+            if shuffle.isHittable { shuffle.tap() }
+            capture(app, "winter-" + screen)
+            app.terminate()
+        }
     }
 
     func testSubscriptionCenter() {

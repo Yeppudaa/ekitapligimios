@@ -16,7 +16,6 @@ struct ModernSideMenu: View {
     private var currentRoute: AppRoute {
         if let route = container.presentedRoute { return route }
         if let route = container.audioPageRoute { return route }
-        if container.isForumPresented { return .forum }
         switch container.selectedTab {
         case .home: return .home
         case .catalog: return .catalog
@@ -244,7 +243,6 @@ struct ModernSideMenu: View {
         .init(.chat, L10n.menuChat, L10n.menuChatSubtitle, "bubble.left.and.text.bubble.right.fill"),
         .init(.liveActivity, L10n.menuLiveActivity, L10n.menuLiveActivitySubtitle, "bolt.fill", tint: Color(hex: 0xB68232)),
         .init(.requests, L10n.menuRequests, L10n.menuRequestsSubtitle, "heart.fill", tint: Color(hex: 0xB56C66)),
-        .init(.forum, L10n.menuForum, L10n.menuForumSubtitle, "bubble.left.and.bubble.right.fill"),
         .init(.members, L10n.menuMembers, L10n.menuMembersSubtitle, "person.3.fill"),
         .init(.messages, L10n.menuMessages, L10n.menuMessagesSubtitle, "envelope.fill", badge: container.unreadMessages)
     ] }

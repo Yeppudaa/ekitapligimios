@@ -1,0 +1,364 @@
+[
+  {
+    "item": {
+      "id": "sabahattin-ali",
+      "name": "Sabahattin Ali",
+      "bookCount": 42,
+      "slug": "sabahattin-ali",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/2feee2483f9aa877b73c7a5169d873c1ce4ddb8c.jpg?1781876682"
+    ]
+  },
+  {
+    "item": {
+      "id": "j-k-rowling",
+      "name": "J. K. Rowling",
+      "bookCount": 21,
+      "slug": "j-k-rowling",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/69f1d59d9ac17d7d1ab121cf9b18900ecc6c4b15.jpg?1779616687"
+    ]
+  },
+  {
+    "item": {
+      "id": "honor-de-balzac",
+      "name": "Honoré de Balzac",
+      "bookCount": 36,
+      "slug": "honor-de-balzac",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/139fe6c84471155db5f46d79803eec8d014c4049.jpg?1780726918"
+    ]
+  },
+  {
+    "item": {
+      "id": "ferhan-sensoy",
+      "name": "Ferhan Şensoy",
+      "bookCount": 19,
+      "slug": "ferhan-sensoy",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/9a7016062f288acc8662e8611c0680c68cefbfcc.jpg?1780726801"
+    ]
+  },
+  {
+    "item": {
+      "id": "julie-garwood",
+      "name": "Julie Garwood",
+      "bookCount": 21,
+      "slug": "julie-garwood",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/4c594073d2b05ce176c724de0e3498813ebb6114.jpg?1780726694"
+    ]
+  },
+  {
+    "item": {
+      "id": "hakan-gunday",
+      "name": "Hakan Günday",
+      "bookCount": 14,
+      "slug": "hakan-gunday",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/f428add60c91e9810f448417fd07ae1c842b8974.jpg?1780726997"
+    ]
+  },
+  {
+    "item": {
+      "id": "sunay-akin",
+      "name": "Sunay Akın",
+      "bookCount": 15,
+      "slug": "sunay-akin",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/13b4f137551fc75498395b186d190c5d71918521.jpg?1780726872"
+    ]
+  },
+  {
+    "item": {
+      "id": "jean-louis-fournier",
+      "name": "Jean-Louis Fournier",
+      "bookCount": 9,
+      "slug": "jean-louis-fournier",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/5db0770fa9cb1ec6b6a4df9f1e01243ed3461f77.jpg?1781876600"
+    ]
+  },
+  {
+    "item": {
+      "id": "huseyin-rahmi-gurpinar",
+      "name": "Hüseyin Rahmi Gürpınar",
+      "bookCount": 52,
+      "slug": "huseyin-rahmi-gurpinar",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/e599cb4cfd10a1a60a51c3805a26287f1783f2d5.jpg?1781876558"
+    ]
+  },
+  {
+    "item": {
+      "id": "faruk-duman",
+      "name": "Faruk Duman",
+      "bookCount": 14,
+      "slug": "faruk-duman",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/4ee49ac75808f1831d54069c414e53a6b52c8aa9.jpg?1782665968"
+    ]
+  },
+  {
+    "item": {
+      "id": "a-g-howard",
+      "name": "A. G. Howard",
+      "bookCount": 3,
+      "slug": "a-g-howard",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/9e147828cf848b47ea75f1557ef0cf74d6bbfb88.jpg?1782666363"
+    ]
+  },
+  {
+    "item": {
+      "id": "a-m-celal-sengor",
+      "name": "A. M. Celal Şengör",
+      "bookCount": 11,
+      "slug": "a-m-celal-sengor",
+      "kind": "author"
+    },
+    "images": []
+  },
+  {
+    "item": {
+      "id": "a-g-riddle",
+      "name": "A. G. Riddle",
+      "bookCount": 3,
+      "slug": "a-g-riddle",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/8958feeab47d3d1af6e1a488bdef6e17591dbfb6.jpg?1782666396"
+    ]
+  },
+  {
+    "item": {
+      "id": "a-l-jackson",
+      "name": "A. L. Jackson",
+      "bookCount": 1,
+      "slug": "a-l-jackson",
+      "kind": "author"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/meta/author/40c597aef72a669a349f87bbd7ac91331cef2527.jpg?1782683523"
+    ]
+  },
+  {
+    "item": {
+      "id": "can-yayinlari",
+      "name": "Can Yayınları",
+      "bookCount": 1158,
+      "slug": "can-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/55/55308.jpg?1795338399",
+      "https://ekitapligim.com/data/books/covers/44/44816.jpg?1794688797",
+      "https://ekitapligim.com/data/books/covers/39/39445.jpg?1793735392"
+    ]
+  },
+  {
+    "item": {
+      "id": "iletisim-yayinlari",
+      "name": "İletişim Yayınları",
+      "bookCount": 1681,
+      "slug": "iletisim-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/48/48560.jpg?1795029864",
+      "https://ekitapligim.com/data/books/covers/42/42788.jpg?1794307020",
+      "https://ekitapligim.com/data/books/covers/41/41808.jpg?1794171594"
+    ]
+  },
+  {
+    "item": {
+      "id": "yapi-kredi-yayinlari",
+      "name": "Yapı Kredi Yayınları",
+      "bookCount": 1331,
+      "slug": "yapi-kredi-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/40/40353.jpg?1794039873",
+      "https://ekitapligim.com/data/books/covers/44/44851.jpg?1794691628",
+      "https://ekitapligim.com/data/books/covers/43/43558.jpg?1794517036"
+    ]
+  },
+  {
+    "item": {
+      "id": "ithaki-yayinlari",
+      "name": "İthaki Yayınları",
+      "bookCount": 919,
+      "slug": "ithaki-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/60/60574.jpg?1796578854",
+      "https://ekitapligim.com/data/books/covers/59/59469.jpg?1796142562",
+      "https://ekitapligim.com/data/books/covers/57/57376.jpg?1795719464"
+    ]
+  },
+  {
+    "item": {
+      "id": "metis-yayinlari",
+      "name": "Metis Yayınları",
+      "bookCount": 951,
+      "slug": "metis-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/40/40693.jpg?1794076485",
+      "https://ekitapligim.com/data/books/covers/43/43560.jpg?1794517161",
+      "https://ekitapligim.com/data/books/covers/64/64006.jpg?1797627245"
+    ]
+  },
+  {
+    "item": {
+      "id": "pegasus-yayinlari",
+      "name": "Pegasus Yayınları",
+      "bookCount": 1015,
+      "slug": "pegasus-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/62/62201.jpg?1797278996",
+      "https://ekitapligim.com/data/books/covers/57/57919.jpg?1795809089",
+      "https://ekitapligim.com/data/books/covers/57/57898.jpg?1795807697"
+    ]
+  },
+  {
+    "item": {
+      "id": "ayrinti-yayinlari",
+      "name": "Ayrıntı Yayınları",
+      "bookCount": 1266,
+      "slug": "ayrinti-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/39/39519.jpg?1793885668",
+      "https://ekitapligim.com/data/books/covers/40/40879.jpg?1794123054",
+      "https://ekitapligim.com/data/books/covers/43/43096.jpg?1794430775"
+    ]
+  },
+  {
+    "item": {
+      "id": "everest-yayinlari",
+      "name": "Everest Yayınları",
+      "bookCount": 583,
+      "slug": "everest-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/39/39005.jpg?1792924697",
+      "https://ekitapligim.com/data/books/covers/45/45798.jpg?1794776110",
+      "https://ekitapligim.com/data/books/covers/54/54312.jpg?1795294464"
+    ]
+  },
+  {
+    "item": {
+      "id": "alfa-yayinlari",
+      "name": "Alfa Yayınları",
+      "bookCount": 775,
+      "slug": "alfa-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/44/44289.jpg?1794639350",
+      "https://ekitapligim.com/data/books/covers/64/64015.jpg?1797627562",
+      "https://ekitapligim.com/data/books/covers/55/55803.jpg?1795381090"
+    ]
+  },
+  {
+    "item": {
+      "id": "kronik-kitap",
+      "name": "Kronik Kitap",
+      "bookCount": 233,
+      "slug": "kronik-kitap",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/46/46717.jpg?1794903275",
+      "https://ekitapligim.com/data/books/covers/46/46548.jpg?1794862543",
+      "https://ekitapligim.com/data/books/covers/46/46535.jpg?1794862368"
+    ]
+  },
+  {
+    "item": {
+      "id": "dogan-kitap",
+      "name": "Doğan Kitap",
+      "bookCount": 659,
+      "slug": "dogan-kitap",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/56/56590.jpg?1795627175",
+      "https://ekitapligim.com/data/books/covers/56/56589.jpg?1795627056",
+      "https://ekitapligim.com/data/books/covers/51/51723.jpg?1795209886"
+    ]
+  },
+  {
+    "item": {
+      "id": "altin-kitaplar",
+      "name": "Altın Kitaplar",
+      "bookCount": 430,
+      "slug": "altin-kitaplar",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/40/40750.jpg?1794080001",
+      "https://ekitapligim.com/data/books/covers/38/38364.jpg?1792426038",
+      "https://ekitapligim.com/data/books/covers/54/54315.jpg?1795294653"
+    ]
+  },
+  {
+    "item": {
+      "id": "remzi-kitabevi",
+      "name": "Remzi Kitabevi",
+      "bookCount": 332,
+      "slug": "remzi-kitabevi",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/41/41803.jpg?1794171516",
+      "https://ekitapligim.com/data/books/covers/41/41802.jpg?1794171512",
+      "https://ekitapligim.com/data/books/covers/54/54301.jpg?1795293712"
+    ]
+  },
+  {
+    "item": {
+      "id": "timas-yayinlari",
+      "name": "Timaş Yayınları",
+      "bookCount": 452,
+      "slug": "timas-yayinlari",
+      "kind": "publisher"
+    },
+    "images": [
+      "https://ekitapligim.com/data/books/covers/45/45765.jpg?1794771723",
+      "https://ekitapligim.com/data/books/covers/40/40761.jpg?1794080447",
+      "https://ekitapligim.com/data/books/covers/43/43937.jpg?1794592171"
+    ]
+  }
+]

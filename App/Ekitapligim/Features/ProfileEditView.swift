@@ -13,10 +13,13 @@ struct ProfileEditView: View {
 
 @MainActor
 private struct ProfileEditorContent: View {
+    @Environment(\.winter) private var winter
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var model = ProfileEditorModel()
+    @State private var securityBusy = false
+    @State private var pendingRemoval: ProfileImageKind?
     @State private var avatarSelection: PhotosPickerItem?
     @State private var bannerSelection: PhotosPickerItem?
     @FocusState private var focusedField: Field?
@@ -25,33 +28,32 @@ private struct ProfileEditorContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                introduction
-                imageSection
-                generalSection
-                if let error = model.errorMessage { errorNotice(error) }
-                VStack(spacing: 10) {
-                    Button {
-                        focusedField = nil
-                        Task { await save() }
-                    } label: {
-                        HStack(spacing: 10) {
-                            if model.isSaving { ProgressView().tint(.white) }
-                            else { Image(systemName: "checkmark.circle.fill") }
-                            Text(model.isSaving ? L10n.profileEditSaving : ProfileEditorL10n.text("save"))
-                        }
-                    }
-                    .buttonStyle(CommunityButtonStyle())
-                    .disabled(!model.canSave)
-                    .opacity(model.canSave ? 1 : 0.55)
-                    .accessibilityIdentifier("profileEditor.save")
-                    Text(ProfileEditorL10n.text("save.hint"))
-                        .font(.caption).foregroundStyle(CommunityStyle.muted)
-                        .multilineTextAlignment(.center)
+                if winter {
+                    WinterScene(art: "ny_desk_900", kicker: WinterL10n.text("premiumBrand"),
+                                title: WinterL10n.text("portrait.editStart"), accent: WinterL10n.text("portrait.editEnd"),
+                                subtitle: WinterL10n.text("portrait.editSub"), base: Winter.pine) { EmptyView() }
+                } else { introduction }
+                imageSection.disabled(securityBusy)
+                generalSection.disabled(securityBusy)
+                if let profile = model.profile {
+                    AccountSecurityView(currentEmail: profile.email, inline: true, busyChanged: { securityBusy = $0 }) {
+                        Task { await container.refreshSessionData() }
+                    }.disabled(model.isBusy)
                 }
             }
             .frame(maxWidth: 640)
-            .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 32)
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
             .frame(maxWidth: .infinity)
+        }
+        .confirmationDialog(AccountL10n.text("media.confirm"), isPresented: Binding(
+            get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }
+        ), titleVisibility: .visible, presenting: pendingRemoval) { kind in
+            Button(AccountL10n.text("media." + kind.rawValue), role: .destructive) {
+                Task {
+                    _ = await model.remove(kind: kind) { await container.refreshSessionData() }
+                }
+            }
+            Button(L10n.commonCancel, role: .cancel) {}
         }
         .accessibilityIdentifier("profileEditor.scroll")
         .background { CommunityStyle.page.ignoresSafeArea() }
@@ -73,6 +75,14 @@ private struct ProfileEditorContent: View {
         .onChange(of: bannerSelection) { _, item in
             guard let item else { return }
             Task { await upload(item, kind: .banner); bannerSelection = nil }
+        }
+    }
+
+    @ViewBuilder private func removeButton(_ kind: ProfileImageKind) -> some View {
+        if model.hasPhoto(kind) {
+            Button(AccountL10n.text("media." + kind.rawValue), role: .destructive) { pendingRemoval = kind }
+                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                .disabled(model.isBusy).accessibilityIdentifier("profileEditor.remove." + kind.rawValue)
         }
     }
 
@@ -105,7 +115,7 @@ private struct ProfileEditorContent: View {
                             .font(.system(.title3, design: .serif).bold()).foregroundStyle(CommunityStyle.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("profileEditor.username")
-                        Text(ProfileEditorL10n.text("images.hint"))
+                        Text(AccountL10n.text("media.types"))
                             .font(.subheadline).foregroundStyle(CommunityStyle.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -117,15 +127,15 @@ private struct ProfileEditorContent: View {
                     .buttonStyle(CommunityButtonStyle(primary: false))
                     .disabled(!model.canUploadAvatar).opacity(model.canUploadAvatar || model.uploadingKind == .avatar ? 1 : 0.55)
                     .accessibilityIdentifier("profileEditor.avatar")
+                    removeButton(.avatar)
                     PhotosPicker(selection: $bannerSelection, matching: .images, photoLibrary: .shared()) {
                         pickerLabel(.banner)
                     }
                     .buttonStyle(CommunityButtonStyle(primary: false))
                     .disabled(!model.canUploadBanner).opacity(model.canUploadBanner || model.uploadingKind == .banner ? 1 : 0.55)
                     .accessibilityIdentifier("profileEditor.banner")
+                    removeButton(.banner)
                 }
-                Text(ProfileEditorL10n.text("images.limit"))
-                    .font(.caption).foregroundStyle(CommunityStyle.muted)
                 if let error = model.uploadError { errorNotice(error) }
             }
         }
@@ -194,6 +204,14 @@ private struct ProfileEditorContent: View {
                 .tint(CommunityStyle.teal).padding(15)
                 .background(CommunityStyle.soft, in: RoundedRectangle(cornerRadius: 16))
                 .accessibilityIdentifier("profileEditor.activity")
+                if let error = model.errorMessage { errorNotice(error) }
+                Button {
+                    focusedField = nil
+                    Task { await save() }
+                } label: {
+                    Label(model.isSaving ? L10n.profileEditSaving : ProfileEditorL10n.text("save"), systemImage: "checkmark.circle.fill")
+                }.buttonStyle(CommunityButtonStyle()).disabled(!model.canSave)
+                    .opacity(model.canSave ? 1 : 0.55).accessibilityIdentifier("profileEditor.save")
             }.disabled(model.isBusy || model.profile == nil || model.profile?.canEdit == false)
         }
     }

@@ -24,7 +24,7 @@ public protocol ObservableObject: AnyObject {}
 '@
 [System.IO.File]::WriteAllText((Join-Path $harnessRoot 'Package.swift'), $harnessPackage)
 [System.IO.File]::WriteAllText((Join-Path $harnessRoot 'Combine\Combine.swift'), $combineStub)
-foreach ($name in @('DirectoryListModel', 'ProfileEditorModel')) {
+foreach ($name in @('DirectoryListModel', 'ProfileEditorModel', 'ReaderAccountModel')) {
     Copy-Item -LiteralPath (Join-Path $repositoryRoot "App\Ekitapligim\Features\$name.swift") -Destination (Join-Path $harnessRoot "App\$name.swift")
     Copy-Item -LiteralPath (Join-Path $repositoryRoot "App\EkitapligimTests\${name}Tests.swift") -Destination (Join-Path $harnessRoot "Tests\${name}Tests.swift")
 }

@@ -153,6 +153,7 @@ struct WinterPill: View {
     var arrow = false
     var style: Style = .red
     var compact = false
+    var expanded = false
 
     private var fill: AnyShapeStyle {
         switch style {
@@ -172,7 +173,7 @@ struct WinterPill: View {
         .font(Winter.sans(compact ? 12 : 14, bold: true))
         .foregroundStyle(style == .cream ? Winter.pine : Color.white)
         .padding(.horizontal, compact ? 13 : 17).padding(.vertical, 10)
-        .frame(minHeight: compact ? 40 : 44)
+        .frame(maxWidth: expanded ? .infinity : nil, minHeight: compact ? 40 : 44)
         .background(fill, in: Capsule())
         .overlay { Capsule().strokeBorder(style == .red ? Color(hex: 0xFF7171) : Winter.edge.opacity(0.8)) }
         .frame(minHeight: 44)

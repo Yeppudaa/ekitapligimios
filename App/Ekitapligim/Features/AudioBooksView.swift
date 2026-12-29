@@ -12,45 +12,98 @@ struct AudioBooksView: View {
     var onLibrary: () -> Void
     var onLogin: () -> Void
     var onPremium: () -> Void
+    @State private var allGenres = false
+    @State private var browse = false
+    @ScaledMetric private var genreWidth: CGFloat = 146
+    var onPlayer: (() -> Void)? = nil
     @State private var filtersExpanded = false
     @State private var query = ""
     @ScaledMetric(relativeTo: .body) private var categoryCardWidth: CGFloat = 210
     init(repository: AudioRepository, controller: AudioPlaybackController, account: String?, initialFilters: AudioFilters = .init(), onBook: @escaping (Int) -> Void,
-         onLibrary: @escaping () -> Void, onLogin: @escaping () -> Void, onPremium: @escaping () -> Void) {
+         onLibrary: @escaping () -> Void, onLogin: @escaping () -> Void, onPremium: @escaping () -> Void, onPlayer: (() -> Void)? = nil) {
+        self.onPlayer = onPlayer
         _model = StateObject(wrappedValue: AudioCatalogModel(repository: repository, filters: initialFilters)); _query = State(initialValue: initialFilters.query)
         self.controller = controller; self.account = account
         self.onBook = onBook; self.onLibrary = onLibrary; self.onLogin = onLogin; self.onPremium = onPremium
     }
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
-                hero
-                features
-                if !model.categories.isEmpty {
-                    categorySection(model.categories)
-                }
-                filters
-                if let personFilter = activePersonFilter { personFilterChip(personFilter) }
-                if let error = model.error { AudioErrorView(message: error) { Task { await model.retry() } } }
-                if model.loading && model.books.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(25) }
-                if !model.filters.active, let sections = model.catalog?.sections {
-                    ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-                        if !section.books.isEmpty { AudioShelfView(title: section.title, hint: section.hint, books: section.books, onBook: onBook) }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: winter ? 20 : 24) {
+                    if winter { winterHero } else { hero; features }
+                    if !model.categories.isEmpty {
+                        categorySection(model.categories)
+                    }
+                    if !winter { filters }
+                    if let error = model.shelfError { EKInlineError(message: error) }
+                    if let personFilter = activePersonFilter { personFilterChip(personFilter) }
+                    if let error = model.error { AudioErrorView(message: error) { Task { await model.retry() } } }
+                    if model.loading && model.books.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(25) }
+                    if !model.filters.active, let sections = model.catalog?.sections {
+                        ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                            if !section.books.isEmpty {
+                                if winter {
+                                    WinterAudioShelf(title: section.title, books: section.books, controls: actions, open: onBook)
+                                } else {
+                                    AudioShelfView(title: section.title, hint: section.hint, books: section.books, onBook: onBook)
+                                }
+                            }
+                        }
+                    }
+                    if winter {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(WinterL10n.text(model.filters.active ? "listen.filtered" : "listen.all")).font(Winter.title(22).bold())
+                            if let catalog = model.catalog {
+                                Text(WinterL10n.count("listen.hint", catalog.total)).font(Winter.sans(12))
+                            }
+                        }.foregroundStyle(Winter.ink).id("audio.results")
+                    } else {
+                        Text(AudioL10n.text("results")).font(.system(.title2, design: .serif, weight: .bold)).foregroundStyle(AudioStyle.ink)
+                    }
+                    if !model.loading && model.books.isEmpty && model.error == nil { AudioEmptyView() }
+                    LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] :
+                        [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], alignment: .leading, spacing: 14) {
+                        ForEach(model.books) { book in
+                            if winter { WinterAudioCard(book: book, controls: actions) { onBook(book.id) } }
+                            else { AudioCardView(book: book) { onBook(book.id) } }
+                        }
+                    }
+                    if model.hasMore {
+                        AudioActionButton(title: AudioL10n.text("loadMore"), icon: "arrow.down") { Task { await model.more() } }.disabled(model.loading)
+                    }
+                }.padding(winter ? 12 : 16).padding(.bottom, 24).frame(maxWidth: 1050)
+                    .frame(maxWidth: .infinity)
+            }.background(winter ? Winter.paper : AudioStyle.paper).navigationTitle(AudioL10n.text("title")).navigationBarTitleDisplayMode(.inline)
+                .onChange(of: browse) { _, value in
+                    if value {
+                        withAnimation { proxy.scrollTo("audio.results", anchor: .top) }
+                        browse = false
                     }
                 }
-                Text(AudioL10n.text("results")).font(.system(.title2, design: .serif, weight: .bold)).foregroundStyle(AudioStyle.ink)
-                if !model.loading && model.books.isEmpty && model.error == nil { AudioEmptyView() }
-                LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150), spacing: 12)], alignment: .leading, spacing: 14) {
-                    ForEach(model.books) { book in AudioCardView(book: book) { onBook(book.id) } }
+        }
+            .sheet(isPresented: $allGenres) {
+                NavigationStack {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 10)], spacing: 10) {
+                            ForEach(model.categories) { genre($0) }
+                        }.padding()
+                    }.navigationTitle(WinterL10n.text("listen.genres")).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { Button(L10n.commonClose) { allGenres = false } }
                 }
-                if model.hasMore {
-                    AudioActionButton(title: AudioL10n.text("loadMore"), icon: "arrow.down") { Task { await model.more() } }.disabled(model.loading)
+            }
+            .sheet(isPresented: Binding(get: { winter && filtersExpanded }, set: { if !$0 { filtersExpanded = false } })) {
+                NavigationStack {
+                    ScrollView { filters.padding() }.navigationTitle(L10n.catalogFiltersTitle).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { Button(L10n.commonClose) { filtersExpanded = false } }
+                }.presentationDetents([.medium, .large])
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onLibrary) { Image(systemName: "books.vertical") }
+                        .accessibilityLabel(AudioL10n.text("library")).accessibilityIdentifier("audio.catalog.library")
                 }
-            }.padding(16).padding(.bottom, 24).frame(maxWidth: 1050)
-                .frame(maxWidth: .infinity)
-        }.background(AudioStyle.paper).navigationTitle(AudioL10n.text("title")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(action: onLibrary) { Image(systemName: "books.vertical") }.accessibilityLabel(AudioL10n.text("library")).accessibilityIdentifier("audio.catalog.library") } }
-            .task(id: account) { await model.load() }
+            }
+            .task(id: account) { model.resetShelf(); await model.load() }
             .refreshable { await model.load() }
             .accessibilityIdentifier("audio.catalog")
     }
@@ -59,14 +112,7 @@ struct AudioBooksView: View {
             Text(AudioL10n.text("heroEyebrow")).font(.caption2.weight(.bold)).tracking(1.5).foregroundStyle(winter ? Winter.gold : AudioStyle.teal)
             Text(AudioL10n.text("heroTitle")).font(winter ? Winter.title(36) : .system(.largeTitle, design: .serif, weight: .bold)).foregroundStyle(winter ? Winter.cream : AudioStyle.ink).fixedSize(horizontal: false, vertical: true)
             Text(AudioL10n.text("heroMessage")).font(.subheadline).foregroundStyle(winter ? Winter.mist : AudioStyle.muted).fixedSize(horizontal: false, vertical: true)
-            if winter {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { winterButtons }.fixedSize()
-                    VStack(alignment: .leading, spacing: 4) { winterButtons }
-                }
-            } else {
-                heroListen.frame(maxWidth: .infinity, alignment: .center)
-            }
+            heroListen.frame(maxWidth: .infinity, alignment: .center)
             if let book = model.hero {
                 AudioCoverView(book: book, width: 120).frame(maxWidth: .infinity).padding(.vertical, 6)
                 Button { onBook(book.id) } label: {
@@ -85,29 +131,66 @@ struct AudioBooksView: View {
             }
         }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                if winter {
-                    WinterArtwork(name: "ny_ses_1120", focus: 1)
-                        .overlay(LinearGradient(colors: [Winter.navy.opacity(0.95), Winter.night.opacity(0.55)],
-                                                startPoint: .leading, endPoint: .trailing))
-                } else {
                     GeometryReader { geometry in
                         AudioArtwork(name: "audio_story_landscape").frame(width: geometry.size.width, height: geometry.size.height).clipped()
                         LinearGradient(colors: [AudioStyle.cream.opacity(0.99), AudioStyle.paper.opacity(0.8), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)
                     }
-                }
             }.clipShape(RoundedRectangle(cornerRadius: 25))
     }
-    @ViewBuilder private var winterButtons: some View {
-        Button {
-            if let id = model.hero?.id { onBook(id) }
-        } label: {
-            WinterPill(text: AudioL10n.text("startListening"), icon: "headphones", compact: true)
-        }
-        .buttonStyle(.plain).disabled(model.hero == nil).accessibilityIdentifier("audio.catalog.start")
-        Button(action: onLibrary) {
-            Text(AudioL10n.text("library")).font(Winter.sans(13, bold: true)).foregroundStyle(Winter.cream)
-                .frame(minHeight: 44).contentShape(Rectangle())
+    private var actions: WinterAudioActions {
+        WinterAudioActions(state: model.currentState, change: { book, field in
+            guard let account else { onLogin(); return }
+            Task {
+                if let value = await model.toggleShelf(book, field: field, account: account) {
+                    await controller.acknowledgeShelfChange(bookID: book.id, field: field, value: value, account: account)
+                }
+            }
+        }, play: { book in
+            guard account != nil else { onLogin(); return }
+            guard book.canListen else { onPremium(); return }
+            guard let onPlayer else { onBook(book.id); return }
+            controller.start(bookID: book.id, chapterID: nil)
+            onPlayer()
+        })
+    }
+
+    private var winterHero: some View {
+        WinterScene(art: "ny_ses_1120", kicker: model.catalog.map { WinterL10n.count("listen.count", $0.total) } ?? "",
+                    title: WinterL10n.text("listen.title"), accent: WinterL10n.text("listen.end"),
+                    subtitle: WinterL10n.text("listen.body"), pictureFirst: true, aspect: 1.86, snow: false) {
+            HStack(spacing: 4) {
+                Button(action: search) { Image(systemName: "magnifyingglass").frame(width: 40, height: 44) }
+                    .accessibilityLabel(AudioL10n.text("search"))
+                TextField(WinterL10n.text("listen.query"), text: $query).font(Winter.sans(13))
+                    .submitLabel(.search).onSubmit(search).accessibilityIdentifier("audio.filter.query")
+                Button { filtersExpanded = true } label: { Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44) }
+                    .accessibilityLabel(L10n.catalogFiltersTitle).accessibilityIdentifier("audio.filter.toggle")
+            }.foregroundStyle(Winter.ink).background(.white, in: Capsule()).padding(.top, 6)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { links }.fixedSize()
+                VStack(alignment: .leading) { links }
+            }.foregroundStyle(Winter.gold).font(Winter.sans(13, bold: true))
         }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var links: some View {
+        Button(WinterL10n.text("allBooks")) {
+            query = ""
+            Task { await model.apply { $0 = AudioFilters() }; browse = true }
+        }.frame(minHeight: 44)
+        Button(WinterL10n.text("myShelf"), action: onLibrary).frame(minHeight: 44)
+        Button(WinterL10n.text("listen.pick")) {
+            if let book = model.books.randomElement() ?? model.hero { onBook(book.id) }
+            else { Task { await model.retry() } }
+        }.frame(minHeight: 44).accessibilityIdentifier("audio.catalog.start")
+    }
+
+    private func genre(_ category: AudioCategoryDTO) -> some View {
+        let selected = model.filters.category == category.id
+        return WinterAudioGenre(category: category, selected: selected) {
+            allGenres = false
+            Task { await model.apply { $0.category = selected ? 0 : category.id }; browse = true }
+        }
     }
 
     private var heroListen: some View {
@@ -136,15 +219,29 @@ struct AudioBooksView: View {
     }
     private func categorySection(_ categories: [AudioCategoryDTO]) -> some View {
         VStack(alignment: .leading, spacing: 13) {
+            if winter {
+                HStack {
+                    Text(WinterL10n.text("listen.genres")).font(Winter.title(21).bold()).foregroundStyle(Winter.ink)
+                    Spacer()
+                    Button { allGenres = true } label: {
+                        HStack { Text(L10n.homeSeeAll); Image(systemName: "chevron.down") }
+                            .font(Winter.sans(12)).foregroundStyle(Winter.red).frame(minHeight: 44)
+                    }
+                }
+            } else {
             VStack(alignment: .leading, spacing: 5) {
                 Text(AudioL10n.text("categoryHeading")).font(.system(.title2, design: .serif, weight: .bold)).foregroundStyle(AudioStyle.ink)
                 Text(AudioL10n.text("categoryHint")).font(.subheadline).foregroundStyle(AudioStyle.muted)
             }.fixedSize(horizontal: false, vertical: true)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(categories) { category in
-                        categoryCard(category)
-                            .containerRelativeFrame(.horizontal) { length, _ in min(categoryCardWidth, max(1, length - 16)) }
+                        if winter { genre(category).frame(width: min(192, max(112, genreWidth))) }
+                        else {
+                            categoryCard(category)
+                                .containerRelativeFrame(.horizontal) { length, _ in min(categoryCardWidth, max(1, length - 16)) }
+                        }
                     }
                 }.padding(.vertical, 1)
             }
@@ -187,6 +284,7 @@ struct AudioBooksView: View {
     }
     private var filters: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if !winter {
             Button { withAnimation(.easeInOut(duration: 0.2)) { filtersExpanded.toggle() } } label: {
                 HStack(spacing: 13) {
                     if !dynamicTypeSize.isAccessibilitySize {
@@ -199,6 +297,7 @@ struct AudioBooksView: View {
                     Image(systemName: filtersExpanded ? "chevron.up" : "chevron.down")
                 }.frame(minHeight: 48).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityValue(AudioL10n.text(filtersExpanded ? "filtersOpen" : "filtersClosed")).accessibilityIdentifier("audio.filter.toggle")
+            }
             if filtersExpanded {
                 TextField(AudioL10n.text("searchPlaceholder"), text: $query).textFieldStyle(.roundedBorder).foregroundStyle(AudioStyle.ink)
                     .submitLabel(.search).onSubmit { search() }.accessibilityIdentifier("audio.filter.query")
@@ -215,7 +314,13 @@ struct AudioBooksView: View {
     }
     private var clearButton: some View { Button(AudioL10n.text("clearFilters")) { query = ""; Task { await model.apply { $0 = AudioFilters() } } }.font(.caption).frame(minHeight: 44) }
     private var searchButton: some View { Button(action: search) { Label(AudioL10n.text("search"), systemImage: "magnifyingglass").foregroundStyle(.white).padding(.horizontal, 20).frame(minHeight: 44) }.buttonStyle(.borderedProminent).tint(AudioStyle.teal) }
-    private func search() { Task { await model.apply { $0.query = query.trimmingCharacters(in: .whitespacesAndNewlines) } } }
+    private func search() {
+        if winter { filtersExpanded = false }
+        Task {
+            await model.apply { $0.query = query.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if winter { browse = true }
+        }
+    }
     private func chipRow(_ values: [(String, String)], selected: String, onSelect: @escaping (String) -> Void) -> some View {
         ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(values, id: \.0) { value, key in chip(AudioL10n.text(key), selected: selected == value) { onSelect(value) } } } }
     }

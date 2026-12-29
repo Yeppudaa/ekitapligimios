@@ -14,6 +14,8 @@ struct DirectoryView: View {
 
 @MainActor
 private struct DirectoryContent: View {
+    @Environment(\.winter) private var winter
+    @State private var compact = false
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var searchFocused: Bool
@@ -33,8 +35,23 @@ private struct DirectoryContent: View {
             // these variable-height cards forever after a letter filter and froze the screen.
             // Results arrive in bounded batches, so building every row is cheap.
             VStack(alignment: .leading, spacing: 18) {
-                DirectoryScenicHeader(kind: kind, totalEntries: model.totalEntries, totalBooks: model.totalBooks)
-                filterCard
+                if winter {
+                    let prefix = kind == .author ? "authors" : "publishers"
+                    let count = WinterL10n.count(prefix + ".count", model.totalEntries)
+                    WinterScene(art: kind == .author ? "ny_yazarlar_960" : "ny_yayinevleri_960",
+                                kicker: count + "   ◆   " + L10n.directoryBookCount(model.totalBooks),
+                                title: title, subtitle: WinterL10n.text(prefix + ".sub"), pictureFirst: true,
+                                aspect: 2.26, snow: false, base: kind == .author ? Color(hex: 0x060F29) : Winter.pine) {
+                        searchField
+                    }.accessibilityIdentifier("directory.hero")
+                    if query.isEmpty && !model.items.isEmpty && selectedLetter == "#" {
+                        WinterDirectoryShelf(kind: kind)
+                    }
+                    alphabetChips
+                } else {
+                    DirectoryScenicHeader(kind: kind, totalEntries: model.totalEntries, totalBooks: model.totalBooks)
+                    filterCard
+                }
                 resultsHeading
                 if model.isLoading && model.items.isEmpty {
                     ProgressView(DirectoryDesignL10n.text("results.loading"))
@@ -53,7 +70,7 @@ private struct DirectoryContent: View {
                     NavigationLink {
                         DirectoryBooksView(kind: kind, item: item)
                     } label: {
-                        DirectoryEntryCard(kind: kind, item: item)
+                        DirectoryEntryCard(kind: kind, item: item, compact: compact)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("directory.item.\(item.id)")
@@ -109,32 +126,50 @@ private struct DirectoryContent: View {
         .onDisappear { model.cancelLoading() }
     }
 
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(accent).accessibilityHidden(true)
+            TextField(winter ? WinterL10n.text(kind == .author ? "dir.authorQuery" : "dir.publisherQuery")
+                        : DirectoryDesignL10n.text(kind == .author ? "authors.search" : "publishers.search"), text: $query)
+                .font(.body).foregroundStyle(DirectoryStyle.ink).tint(accent)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .focused($searchFocused).submitLabel(.search)
+                .onSubmit { searchFocused = false }
+                .accessibilityIdentifier("directory.search")
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(DirectoryStyle.muted)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain).accessibilityLabel(DirectoryDesignL10n.text("search.clear"))
+                .accessibilityIdentifier("directory.clearSearch")
+            }
+            if winter {
+                Button {
+                    query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                    searchFocused = false
+                    selectedLetter = "#"
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(AccountL10n.text("go"))
+                        Image(systemName: "arrow.right")
+                    }.font(Winter.sans(13, bold: true)).foregroundStyle(Winter.ink)
+                        .padding(.horizontal, 9).frame(minHeight: 44).background(Winter.gold, in: RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(.plain).accessibilityIdentifier("directory.submit")
+            }
+        }
+        .padding(.leading, 14).padding(.trailing, query.isEmpty && !winter ? 14 : 4).padding(.vertical, 5)
+        .frame(minHeight: 54)
+        .background(winter ? Color.white : DirectoryStyle.cream.opacity(0.6), in: RoundedRectangle(cornerRadius: 15))
+        .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(searchFocused ? accent : winter ? Winter.edge : DirectoryStyle.border, lineWidth: searchFocused ? 1.5 : 1) }
+    }
+
     private var filterCard: some View {
         CommunityCard(padding: 16) {
             VStack(alignment: .leading, spacing: 14) {
                 Label(title, systemImage: DirectoryStyle.symbol(kind))
                     .font(.system(.title3, design: .serif).weight(.semibold)).foregroundStyle(DirectoryStyle.ink)
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(accent).accessibilityHidden(true)
-                    TextField(DirectoryDesignL10n.text(kind == .author ? "authors.search" : "publishers.search"), text: $query)
-                        .font(.body).foregroundStyle(DirectoryStyle.ink).tint(accent)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .focused($searchFocused).submitLabel(.search)
-                        .onSubmit { searchFocused = false }
-                        .accessibilityIdentifier("directory.search")
-                    if !query.isEmpty {
-                        Button { query = "" } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(DirectoryStyle.muted)
-                                .frame(width: 44, height: 44)
-                        }
-                        .buttonStyle(.plain).accessibilityLabel(DirectoryDesignL10n.text("search.clear"))
-                        .accessibilityIdentifier("directory.clearSearch")
-                    }
-                }
-                .padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 4).padding(.vertical, 5)
-                .frame(minHeight: 54)
-                .background(DirectoryStyle.cream.opacity(0.6), in: RoundedRectangle(cornerRadius: 15))
-                .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(searchFocused ? accent : DirectoryStyle.border, lineWidth: searchFocused ? 1.5 : 1) }
+                searchField
                 alphabetChips
             }
         }
@@ -176,6 +211,11 @@ private struct DirectoryContent: View {
                 Text(DirectoryDesignL10n.text(model.isLoading ? "results.loading" : model.hasMore || model.errorMessage != nil ? "results.more" : "results.complete"))
                     .font(.caption).foregroundStyle(DirectoryStyle.muted).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
+            if winter {
+                Button { compact.toggle() } label: {
+                    Image(systemName: compact ? "rectangle.grid.1x2" : "list.bullet").frame(width: 44, height: 44)
+                }.accessibilityLabel(compact ? L10n.catalogShowGrid : L10n.catalogShowList)
+            }
             Button { sortAscending.toggle() } label: {
                 Label(DirectoryDesignL10n.text(sortAscending ? "sort.ascending" : "sort.descending"), systemImage: "arrow.up.arrow.down")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
@@ -196,6 +236,7 @@ private struct DirectoryContent: View {
 
 @MainActor
 struct DirectoryBooksView: View {
+    @Environment(\.winter) private var winter
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let kind: DirectoryKind
@@ -211,7 +252,7 @@ struct DirectoryBooksView: View {
     private var columns: [GridItem] {
         dynamicTypeSize.isAccessibilitySize
             ? [GridItem(.flexible())]
-            : [GridItem(.adaptive(minimum: 140, maximum: 220), spacing: 16)]
+            : [GridItem(.adaptive(minimum: winter ? 92 : 140, maximum: winter ? 170 : 220), spacing: winter ? 10 : 16)]
     }
 
     var body: some View {
@@ -229,6 +270,13 @@ struct DirectoryBooksView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 14) {
                             heroCard
+                            if winter {
+                                HStack {
+                                    Text(WinterL10n.text(kind == .author ? "dir.works" : "dir.titles")).font(Winter.title(21).bold())
+                                    Spacer()
+                                    Text(WinterL10n.count("dir.listed", books.count)).font(Winter.sans(12))
+                                }.foregroundStyle(Winter.ink)
+                            }
                             LazyVGrid(columns: columns, spacing: 16) {
                                 ForEach(books) { book in
                                     NavigationLink {
@@ -257,7 +305,22 @@ struct DirectoryBooksView: View {
         .task { await load(reset: true) }
     }
 
-    private var heroCard: some View {
+    @ViewBuilder private var heroCard: some View {
+        if winter {
+            let count = max(item.bookCount, totalBooks, books.count)
+            WinterScene(art: kind == .author ? "ny_yazar_960" : "ny_yayinevi_960",
+                        kicker: WinterL10n.text(kind == .author ? "author.kind" : "publisher.kind")
+                            + "   ◆   " + L10n.directoryBookCount(count),
+                        title: item.name, subtitle: L10n.directoryBookCount(count), pictureFirst: true,
+                        base: kind == .author ? Winter.night : Winter.pine) {
+                if let entry = WinterDirectoryPick.entries(kind).first(where: { $0.item.slug == item.slug }) {
+                    WinterDirectoryImage(entry: entry)
+                }
+            }
+        } else { standardHeader }
+    }
+
+    private var standardHeader: some View {
         ModernHeroView(
             artwork: kind == .author ? "directory_authors_hero" : "directory_publishers_hero",
             eyebrow: kind == .author ? L10n.directoryAuthorArchive : L10n.directoryPublisherArchive,

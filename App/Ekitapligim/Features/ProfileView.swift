@@ -6,6 +6,9 @@ import EkitapligimCore
 struct ProfileView: View {
     @Environment(\.winter) private var winter
     @State private var manage = false
+    @State private var selectedAccountAction: String?
+    @State private var accountDestination: AppRoute?
+    @State private var confirmLogout = false
     @EnvironmentObject private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -26,7 +29,7 @@ struct ProfileView: View {
 
     var body: some View {
         ZStack {
-            EKitapligimPageBackground()
+            if winter { Winter.paper.ignoresSafeArea() } else { EKitapligimPageBackground() }
             if container.isSignedIn {
                 signedInContent
             } else {
@@ -56,6 +59,21 @@ struct ProfileView: View {
                     .accessibilityIdentifier("profile.edit")
                 }
             }
+        }
+        .fullScreenCover(isPresented: $manage, onDismiss: performAccountAction) {
+            if let profile {
+                ReaderAccountPanel(profile: profile, service: container.readerAccount, exit: {
+                    selectedAccountAction = $0
+                    manage = false
+                }, navigate: {
+                    accountDestination = $0
+                    manage = false
+                }).id(container.sessionRevision)
+            }
+        }
+        .confirmationDialog(AccountL10n.text("signOut"), isPresented: $confirmLogout, titleVisibility: .visible) {
+            Button(L10n.profileLogout, role: .destructive) { Task { await container.logout() } }
+            Button(L10n.commonCancel, role: .cancel) {}
         }
         .sheet(item: $authSheetMode) { mode in
             LoginView(initialMode: mode)
@@ -100,6 +118,10 @@ struct ProfileView: View {
     /// Posts belong to one account; signing in as someone else must never show them.
     private func resetAccountScopedState() {
         guard postsSession != container.sessionRevision else { return }
+        selectedAccountAction = nil
+        accountDestination = nil
+        manage = false
+        confirmLogout = false
         postsSession = container.sessionRevision
         posts = []
         postsFailed = false
@@ -117,41 +139,22 @@ struct ProfileView: View {
                     }
                 }
 
-                ProfileHero(profile: profile, subscription: subscription)
-                ViewThatFits(in: .horizontal) {
-                    HStack { membershipButtons }
-                    VStack { membershipButtons }
-                }
-                .sheet(isPresented: $manage) {
-                    NavigationStack {
-                        ScrollView {
-                            VStack(spacing: 14) {
-                                if winter {
-                                    WinterScene(art: "ny_desk_900", title: WinterL10n.text("editAccount"),
-                                                subtitle: profile?.username ?? "") { EmptyView() }
-                                }
-                                if profile?.canEdit != false {
-                                    EKActionTile(title: L10n.commonEdit, systemImage: "person.crop.circle") { manage = false; route = .edit }
-                                }
-                                accountActions
-                            }.padding(14)
-                        }
-                        .navigationTitle(WinterL10n.text("editAccount")).navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.commonClose) { manage = false } } }
-                    }
-                }
-
+                VStack(spacing: winter ? 0 : 16) {
+                    ProfileHero(profile: profile, subscription: subscription, edit: { route = .edit },
+                                logout: { confirmLogout = true }) { membershipButtons }
+                    if !winter { membershipButtons }
                 ProfileStatsBand(
                     profile: profile,
                     readingCount: container.currentlyReading.count,
                     finishedCount: container.finishedBooks.count,
                     listedCount: container.libraryItems.count,
                     onShelfTap: { route = .library($0) }
-                )
+                    )
+                }
                 sectionTabs
                 sectionContent
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, winter ? 12 : 18)
             .padding(.top, 6)
             .padding(.bottom, 34)
             .floatingLauncherClearance()
@@ -161,32 +164,70 @@ struct ProfileView: View {
         .membershipFlow(container.iyzicoCheckout, enabled: route == nil) { route = .premium }
     }
 
-    @ViewBuilder private var membershipButtons: some View {
-        if winter {
-            Button { manage = true } label: {
-                WinterPill(text: WinterL10n.text("editAccount"), icon: "gearshape", compact: true)
-            }.buttonStyle(.plain).accessibilityIdentifier("profile.manage")
+    private func performAccountAction() {
+        defer { selectedAccountAction = nil; accountDestination = nil }
+        guard container.isSignedIn, postsSession == container.sessionRevision else { return }
+        if let accountDestination { container.open(route: accountDestination); return }
+        switch selectedAccountAction {
+        case "details": route = .edit
+        case "books": route = .library(.reading)
+        case "audio": container.open(route: .audioLibrary(tab: "saved"))
+        case "subscriptions": subscriptions()
+        case "premium": route = .premium
+        case "alerts": route = .notifications
+        case "stats": route = .stats
+        case "messages": route = .messages
+        case "comments": route = .comments
+        case "requests": route = .requests
+        case "logout": confirmLogout = true
+        default: break
         }
-        Button {
-            Task { await container.iyzicoCheckout.subscriptions.showCenter() }
-        } label: {
-            Label(IyzicoL10n.text("member.title"), systemImage: "creditcard")
-                .font(.subheadline.bold()).padding(.horizontal, 12).frame(minHeight: 48)
-                .foregroundStyle(Winter.navy).background(Winter.gold, in: Capsule())
-        }
-        .buttonStyle(.plain).accessibilityIdentifier("profile.membership")
+    }
+
+    private func subscriptions() {
+        Task { await container.iyzicoCheckout.presentMembership(from: .profile) }
+    }
+
+    private var membershipButtons: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { membershipActions }.fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 5) { membershipActions }
+        }.frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var membershipActions: some View {
+        Button { manage = true } label: {
+            WinterPill(text: AccountL10n.text("heading"), icon: "gearshape.fill", compact: true)
+        }.buttonStyle(.plain).disabled(profile == nil).accessibilityIdentifier("profile.manage")
+        Button(action: subscriptions) {
+            Label(WinterL10n.text("portrait.subscriptions"), systemImage: "crown")
+                .font(Winter.sans(13, bold: true)).padding(.horizontal, 14).frame(minHeight: 44)
+                .foregroundStyle(Winter.navy).background(LinearGradient(colors: [Color(hex: 0xFFE6A9), Color(hex: 0xF4C36E)],
+                    startPoint: .leading, endPoint: .trailing), in: Capsule())
+        }.buttonStyle(.plain).accessibilityIdentifier("profile.membership")
     }
 
     // MARK: Sekmeler
 
+    private func select(_ item: ProfileSection) {
+        section = item
+        if item == .posts { Task { await loadPostsIfNeeded() } }
+    }
+
     private var sectionTabs: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 9) {
-                ForEach(ProfileSection.allCases) { item in
-                    EKChip(title: item.title, isSelected: section == item) {
-                        section = item
-                        if item == .posts { Task { await loadPostsIfNeeded() } }
-                    }
+                ForEach(ProfileSection.allCases.filter { $0 != .audio || container.audioRepository != nil }) { item in
+                    if winter {
+                        Button { select(item) } label: {
+                            Label(item.title, systemImage: item.icon).font(Winter.sans(14, bold: true))
+                                .padding(.horizontal, 12).frame(minHeight: 46)
+                                .foregroundStyle(section == item ? Winter.gold : Color(hex: 0x465E75))
+                                .background(section == item ? Winter.navy : .clear)
+                                .overlay(alignment: .bottom) { if section == item { Winter.gold.frame(height: 3) } }
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 13, topTrailingRadius: 13))
+                        }.buttonStyle(.plain).accessibilityAddTraits(section == item ? .isSelected : [])
+                    } else { EKChip(title: item.title, isSelected: section == item) { select(item) } }
                 }
             }
             .padding(.vertical, 2)
@@ -202,6 +243,7 @@ struct ProfileView: View {
         case .activity: activitySection
         case .about: aboutSection
         case .badges: badgesSection
+        case .audio: audioProfileSection
         }
     }
 
@@ -209,16 +251,19 @@ struct ProfileView: View {
 
     private var profileSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ReadingSummaryStrip(
-                readingCount: container.currentlyReading.count,
-                finishedCount: container.finishedBooks.count,
-                listedCount: container.libraryItems.count
-            )
-            ReadingAchievementCard(stats: effectiveStats) { route = .stats }
-            DailyLimitSection(subscription: subscription, isAdmin: container.isAdmin)
+            if !winter {
+                ReadingSummaryStrip(readingCount: container.currentlyReading.count,
+                                    finishedCount: container.finishedBooks.count, listedCount: container.libraryItems.count)
+                ReadingAchievementCard(stats: effectiveStats) { route = .stats }
+                DailyLimitSection(subscription: subscription, isAdmin: container.isAdmin)
+            }
             ModernProfileBooksSection(onLibrary: { route = .library($0) },
                 onDownloads: { route = .downloads }, onComments: { route = .comments }, onJourney: { route = .stats })
             audioProfileSection
+            if winter {
+                ReadingAchievementCard(stats: effectiveStats) { route = .stats }
+                DailyLimitSection(subscription: subscription, isAdmin: container.isAdmin)
+            }
             actionGrid
             PremiumMembershipCard(subscription: subscription, isPremium: container.isPremium) { route = .premium }
             ProfileMetricsRow(profile: profile)
@@ -261,6 +306,12 @@ struct ProfileView: View {
                 .accessibilityIdentifier("profile-blocked-members")
             EKActionTile(title: L10n.settingsTitle, systemImage: "gearshape.fill") { route = .settings }
 
+            accountExitActions
+        }
+    }
+
+    @ViewBuilder private var accountExitActions: some View {
+        VStack(spacing: 10) {
             Button {
                 Task { await container.logout() }
             } label: {
@@ -437,7 +488,19 @@ struct ProfileView: View {
 // MARK: - Bölümler
 
 enum ProfileSection: String, CaseIterable, Identifiable {
-    case profile, library, posts, activity, about, badges
+    case profile, library, posts, activity, about, badges, audio
+
+    var icon: String {
+        switch self {
+        case .profile: "person"
+        case .library: "book"
+        case .posts: "newspaper"
+        case .activity: "clock.arrow.circlepath"
+        case .about: "info.circle"
+        case .badges: "rosette"
+        case .audio: "headphones"
+        }
+    }
 
     var id: String { rawValue }
 
@@ -449,6 +512,7 @@ enum ProfileSection: String, CaseIterable, Identifiable {
         case .activity: L10n.profileTabActivity
         case .about: L10n.profileTabAbout
         case .badges: L10n.profileTabBadges
+        case .audio: AccountL10n.text("tab.audio")
         }
     }
 }
@@ -474,10 +538,13 @@ private enum ProfileRoute: Hashable, Identifiable {
 
 // MARK: - Hero
 
-private struct ProfileHero: View {
+private struct ProfileHero<Actions: View>: View {
     @Environment(\.winter) private var winter
     let profile: ProfileDTO?
     let subscription: SubscriptionDTO?
+    let edit: () -> Void
+    let logout: () -> Void
+    @ViewBuilder let actions: () -> Actions
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var username: String { profile?.username ?? "" }
@@ -488,30 +555,12 @@ private struct ProfileHero: View {
 
     var body: some View {
         if winter {
-            VStack(spacing: 9) {
-                ZStack {
-                    EKAvatar(urlString: profile?.avatarUrl, username: username, size: 82, background: Winter.cream, foreground: Winter.navy)
-                        .clipShape(Circle())
-                    if isAdmin || isVip || isPremium {
-                        Image(isAdmin ? "ny_admin_frame" : isVip ? "ny_vip_frame" : "ny_premium_frame")
-                            .resizable().scaledToFit().frame(width: 112, height: 112).accessibilityHidden(true)
-                    }
-                }
-                PremiumMemberName(username: username, isPremium: isPremium, isVerified: isVerified,
-                                  badgeColor: Winter.gold, visualPrefix: "")
-                    .font(Winter.title(24)).foregroundStyle(Winter.cream)
-                roleBadges
+            WinterPortrait(username: username, avatar: profile?.avatarUrl, banner: profile?.bannerUrl,
+                           admin: isAdmin, vip: isVip, premium: isPremium, verified: isVerified, staff: profile?.isStaff == true,
+                           edit: profile?.canEdit == false ? nil : edit, logout: logout) {
                 if hasDates { dates }
+                actions()
             }
-            .multilineTextAlignment(.center).foregroundStyle(Winter.cream)
-            .padding(.top, 98).padding(.bottom, 20).padding(.horizontal, 16).frame(maxWidth: .infinity)
-            .modifier(WinterSnow())
-            .background(alignment: .top) {
-                WinterArtwork(name: isAdmin ? "ny_admin_900" : isVip ? "ny_vip_900" : isPremium ? "ny_premium_900" : "ny_member_900")
-                    .frame(height: 164)
-                    .overlay(LinearGradient(colors: [.clear, .clear, Winter.night], startPoint: .top, endPoint: .bottom))
-            }
-            .background(Winter.night).clipShape(RoundedRectangle(cornerRadius: 22))
         } else if isVip {
             VipProfileHero(
                 displayName: username,
@@ -647,7 +696,7 @@ private struct ProfileHero: View {
         if let joined = EKitapligimFormat.date(profile?.registerDate ?? 0) {
             heroFootnote(L10n.profileJoinedOn(joined), systemImage: "calendar")
         }
-        if let seen = EKitapligimFormat.date(profile?.lastActivity ?? 0) {
+        if profile?.activityVisible != false, let seen = EKitapligimFormat.date(profile?.lastActivity ?? 0) {
             heroFootnote(L10n.profileLastSeen(seen), systemImage: "clock")
         }
     }
@@ -679,6 +728,9 @@ private struct ProfileHero: View {
 // MARK: - İstatistik şeridi
 
 private struct ProfileStatsBand: View {
+    @Environment(\.winter) private var winter
+    @ScaledMetric private var scale: CGFloat = 1
+    @State private var width: CGFloat = 360
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let profile: ProfileDTO?
     let readingCount: Int
@@ -687,6 +739,7 @@ private struct ProfileStatsBand: View {
     let onShelfTap: (LibraryTab) -> Void
 
     private var columnCount: Int {
+        if winter { return width / scale >= 306 ? 3 : width / scale >= 166 ? 2 : 1 }
         if dynamicTypeSize >= .accessibility3 { return 1 }
         return dynamicTypeSize.isAccessibilitySize ? 2 : 3
     }
@@ -714,16 +767,38 @@ private struct ProfileStatsBand: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile.stats")
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     private func shelfCell(value: Int, label: String, tab: LibraryTab) -> some View {
         Button { onShelfTap(tab) } label: {
             statCell(value: value, label: label, isShelf: true)
         }
+        .accessibilityLabel(label)
+        .accessibilityValue(EKitapligimFormat.count(value))
         .buttonStyle(.plain)
     }
 
-    private func statCell(value: Int, label: String, isShelf: Bool = false) -> some View {
+    @ViewBuilder private func statCell(value: Int, label: String, isShelf: Bool = false) -> some View {
+        if winter {
+            let labels = [L10n.profileStatMessages, L10n.profileStatReactions, L10n.profileStatPoints,
+                          L10n.profileStatReading, L10n.profileStatRead, L10n.profileStatListed]
+            let symbols = ["bubble.left.and.bubble.right", "rosette", "star", "book", "checkmark.circle", "bookmark"]
+            let index = labels.firstIndex(of: label) ?? 0
+            let compact = width / scale / CGFloat(columnCount) < 117
+            let layout = compact ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+            layout {
+                Image(systemName: symbols[index]).foregroundStyle(index % 3 == 2 ? Color(hex: 0x985506) : Winter.pine)
+                VStack(alignment: compact ? .center : .leading, spacing: 2) {
+                    Text(EKitapligimFormat.count(value)).font(Winter.title(17).bold()).foregroundStyle(Winter.ink)
+                    Text(label).font(Winter.sans(11)).foregroundStyle(Color(hex: 0x4E6378))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }.frame(maxWidth: .infinity, minHeight: 48).accessibilityElement(children: .combine)
+        } else { classicStat(value: value, label: label, isShelf: isShelf) }
+    }
+
+    private func classicStat(value: Int, label: String, isShelf: Bool) -> some View {
         VStack(spacing: 5) {
             Text(EKitapligimFormat.count(value))
                 .font(.system(.title3, design: .rounded, weight: .bold))
@@ -876,6 +951,7 @@ private struct ReadingAchievementCard: View {
 // MARK: - Günlük kotalar
 
 private struct DailyLimitSection: View {
+    @Environment(\.winter) private var winter
     let subscription: SubscriptionDTO?
     let isAdmin: Bool
 
@@ -900,7 +976,7 @@ private struct DailyLimitSection: View {
         }
     }
 
-    private func quotaCard(
+    @ViewBuilder private func quotaCard(
         quota: DailyQuotaDTO?,
         title: String,
         adminDetail: String,
@@ -920,7 +996,28 @@ private struct DailyLimitSection: View {
             return min(max(Double(used) / Double(limit), 0), 1)
         }()
 
-        return EKQuotaCard(
+        if winter, quota != nil {
+            let tier = isAdmin ? WinterL10n.text("portrait.admin") : subscription?.isPremium == true ? WinterL10n.text("coverTitle") : ""
+            let remaining = quota?.remaining ?? 0
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(WinterL10n.text(isRead ? "portrait.read" : "portrait.download") + (tier.isEmpty ? "" : "  ◆  " + tier))
+                        .font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
+                    Text(isUnlimited ? WinterL10n.text(isRead ? "portrait.readUnlimited" : "portrait.downloadUnlimited")
+                         : remaining <= 0 ? WinterL10n.text("portrait.none") : WinterL10n.count("portrait.left", remaining))
+                        .font(Winter.title(18))
+                    if !isUnlimited && limit > 0 { ProgressView(value: progress).tint(Winter.gold) }
+                    Text(subtitle).font(Winter.sans(12))
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                WinterSprite(name: "ny_kitaplar", index: isRead ? 1 : 0, columns: 2, rows: 1)
+                    .frame(width: 86, height: 86).blendMode(.screen)
+            }.foregroundStyle(Winter.cream).padding(16)
+                .background(LinearGradient(colors: [isRead ? Winter.pine : Color(hex: 0x123860), Winter.night],
+                                           startPoint: .leading, endPoint: .trailing))
+                .compositingGroup().clipShape(RoundedRectangle(cornerRadius: 18))
+                .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Winter.edge) }
+        } else {
+        EKQuotaCard(
             title: title,
             subtitle: subtitle,
             systemImage: systemImage,
@@ -930,6 +1027,7 @@ private struct DailyLimitSection: View {
             gradient: gradient,
             isUnlimited: isUnlimited
         )
+        }
     }
 }
 

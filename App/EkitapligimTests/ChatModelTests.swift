@@ -4,6 +4,20 @@ import EkitapligimCore
 
 @MainActor
 final class ChatModelTests: XCTestCase {
+    func testQuestionKeepsDraftAndDoesNotDuplicateOrTruncate() async {
+        let model = ChatModel()
+        model.draft = "Yanıtım"
+        model.prepareAnswer(to: "Neden?")
+        let previous = model.draft
+        XCTAssertTrue(previous.hasSuffix("Neden?\nYanıtım"))
+        model.prepareAnswer(to: "Neden?")
+        XCTAssertEqual(model.draft, previous)
+        model.draft = String(repeating: "a", count: 1000)
+        let full = model.draft
+        model.prepareAnswer(to: "Neden?")
+        XCTAssertEqual(model.draft, full)
+    }
+
     func testVisibleHistoryReceivesWebReactionChangesAndRemovalsWithoutMovingCursor() async throws {
         let service = ChatTestService()
         let model = ChatModel()

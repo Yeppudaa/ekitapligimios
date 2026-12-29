@@ -1,5 +1,9 @@
 # Android To iOS Feature Parity
 
+## Android 1.2.88 (101) local changes after iOS build 57
+
+See [the screen comparison](WINTER_2027.md) and [checks and limitations](IOS_INTERACTION_AUDIT.md). The drawer removes Forum in both themes while preserving direct links. Reader profiles, account cards, the assistant, directory picks, book agenda and chat have new native presentations. A matched iPhone and iPad screenshot review is still pending.
+
 ## Android 1.2.87 (100) seasonal appearance
 
 [Winter 2027](WINTER_2027.md) covers the seasonal iOS screens, the 14-book shelf, centered cover preview, accessibility behavior, manual rollback, and validation limits. iOS retains native navigation, search, reader, download and checkout flows.

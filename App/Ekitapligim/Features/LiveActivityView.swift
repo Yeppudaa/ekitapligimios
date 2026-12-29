@@ -6,7 +6,22 @@ import EkitapligimCore
 struct LiveActivityView: View {
     @EnvironmentObject private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.winter) private var winter
+    @State private var group = ActivityFeedGroup.all
+    @State private var query = ""
+    @State private var discover = false
+    @State private var pendingRoute: AppRoute?
     var userID: String?
+
+    private var visible: [LiveActivityItemDTO] {
+        winter ? model.items.filter { group.matches($0, query: query) } : model.items
+    }
+
+    private struct Filter: Hashable {
+        let group: ActivityFeedGroup
+        let query: String
+        let first: String?
+    }
 
     @StateObject private var model = LiveActivityModel()
 
@@ -22,10 +37,14 @@ struct LiveActivityView: View {
 
     var body: some View {
         ZStack {
-            EKitapligimPageBackground()
+            if winter { Winter.paper.ignoresSafeArea() } else { EKitapligimPageBackground() }
             ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
+                    if winter {
+                        WinterFeedHeader(items: model.items, group: $group, query: $query,
+                            discover: { discover = true }, refresh: { Task { await model.load(reset: true) } })
+                    } else {
                     CommunityLiteraryHero(
                         artwork: "community_reader_salon",
                         artworkBehindCopy: true,
@@ -37,9 +56,10 @@ struct LiveActivityView: View {
                     ) { withAnimation { proxy.scrollTo("activity-feed", anchor: .top) } }
                     ModernSectionHeading(title: CommunityRefreshL10n.text("activity.collection"))
                         .id("activity-feed")
+                    }
                     content
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, winter ? 12 : 18)
                 .padding(.vertical, 12)
                 .floatingLauncherClearance()
             }
@@ -47,7 +67,24 @@ struct LiveActivityView: View {
             .accessibilityIdentifier("live.scroll")
             }
         }
-        .navigationTitle(L10n.liveActivityTitle)
+        .navigationTitle(winter ? WinterL10n.text("flow") : L10n.liveActivityTitle)
+        .sheet(isPresented: $discover, onDismiss: {
+            if let pendingRoute { container.open(route: pendingRoute); self.pendingRoute = nil }
+        }) {
+            WinterFeedDiscovery(items: model.items, members: userID == nil ? model.recentPremiumMembers : []) { route in
+                pendingRoute = route
+                discover = false
+            }
+        }
+        .task(id: Filter(group: group, query: query, first: model.items.first?.id)) {
+            guard winter, group != .all || !query.isEmpty else { return }
+            for _ in 0..<8 {
+                do { try await Task.sleep(for: .milliseconds(query.isEmpty ? 180 : 500)) } catch { return }
+                guard visible.count < 6, model.hasMore, !model.isLoading, !model.isLoadingMore,
+                      model.errorMessage == nil else { return }
+                await model.load(reset: false)
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -93,12 +130,16 @@ struct LiveActivityView: View {
         } else if model.items.isEmpty {
             EKStateCard(title: L10n.liveActivityEmptyTitle, message: L10n.liveActivityEmptySubtitle)
         } else {
-            if userID == nil, !model.recentPremiumMembers.isEmpty {
+            if !winter, userID == nil, !model.recentPremiumMembers.isEmpty {
                 RecentPremiumMembersStrip(members: model.recentPremiumMembers)
             }
+            let entries = visible
+            if entries.isEmpty {
+                EKStateCard(title: L10n.liveActivityEmptyTitle, message: L10n.liveActivityEmptySubtitle)
+            }
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
-                    LiveActivityRow(item: item, style: .timeline, showsConnector: index < model.items.count - 1)
+                ForEach(Array(entries.enumerated()), id: \.element.id) { index, item in
+                    LiveActivityRow(item: item, style: .timeline, showsConnector: index < entries.count - 1)
                 }
             }
             if let errorMessage = model.errorMessage {
@@ -123,6 +164,7 @@ enum LiveActivityRowStyle {
 }
 
 struct LiveActivityRow: View {
+    @Environment(\.winter) private var winter
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let item: LiveActivityItemDTO
@@ -135,10 +177,67 @@ struct LiveActivityRow: View {
     var body: some View {
         Group {
             switch style {
-            case .timeline: timelineRowContent
+            case .timeline:
+                if winter { winterActivity }
+                else { timelineRowContent }
             case .compact, .standard: rowContent
             }
         }.accessibilityElement(children: .contain)
+    }
+
+    private var winterActivity: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return layout {
+            if let actor = item.actor {
+                Button { if let route = item.memberDestination { container.open(route: route) } } label: {
+                    MembershipAvatar(tier: item.actorTier, urlString: actor.avatarUrl, username: actor.username, size: 40)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: kind.systemImage).font(.system(size: 12)).foregroundStyle(.white)
+                                .frame(width: 18, height: 18).background(kind.tint, in: Circle())
+                        }.frame(width: 44, height: 44)
+                }.accessibilityLabel(actor.username).disabled(item.memberDestination == nil)
+                    .accessibilityIdentifier("live.member." + item.id)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { winterActor }.fixedSize()
+                    VStack(alignment: .leading, spacing: 4) { winterActor }
+                }
+                linkedMessage.font(Winter.sans(13)).foregroundStyle(Winter.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let book = item.book, !book.author.isEmpty {
+                    Text(book.author).font(Winter.sans(12)).foregroundStyle(EKitapligimPalette.muted)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(EKitapligimFormat.relativeTime(item.eventDate)).font(Winter.sans(10))
+                    .foregroundStyle(EKitapligimPalette.muted).multilineTextAlignment(.trailing)
+                if let book = item.book {
+                    Button { if let route = item.bookDestination { container.open(route: route) } } label: {
+                        EKitapligimRemoteCover(urlString: book.coverUrl ?? "", title: book.title, author: book.author, contentMode: .fit)
+                            .frame(width: 41, height: 60).frame(width: 44)
+                    }.disabled(item.bookDestination == nil).accessibilityLabel(book.title)
+                        .accessibilityIdentifier("live.book." + item.id)
+                }
+            }.frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 73, alignment: .trailing)
+        }.buttonStyle(.plain).padding(.horizontal, 10).padding(.vertical, 12)
+            .background(.white, in: RoundedRectangle(cornerRadius: 13)).padding(.bottom, 8)
+    }
+
+    @ViewBuilder private var winterActor: some View {
+        if let actor = item.actor {
+            Button { if let route = item.memberDestination { container.open(route: route) } } label: {
+                Text(item.actorTier.namePrefix + actor.username).font(Winter.sans(13, bold: true))
+                    .foregroundStyle(Winter.ink).fixedSize(horizontal: false, vertical: true)
+            }.disabled(item.memberDestination == nil)
+        }
+        Button(action: openActivity) {
+            Text(kind.title).font(Winter.sans(11, bold: true)).foregroundStyle(kind.tint).padding(.horizontal, 6)
+                .padding(.vertical, 3).background(kind.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+        }.disabled(!hasDestination).accessibilityLabel(EKitapligimFormat.plainText(item.message))
+            .accessibilityIdentifier("live.activity." + item.id)
     }
 
     private var timelineRowContent: some View {

@@ -1,4 +1,5 @@
-Kitap Gündemi ve kitap isteği ekranlarını yeniledik.
-Mesajlarda kitap önizlemeleri, paylaşılan görseller ve önceki mesajlara erişimi geliştirdik.
-Yorum, mesaj ve kitap isteği işlemlerinin güvenilirliğini artırdık.
-Okuyucu, indirmeler, profil ve gezinme deneyiminde iyileştirmeler yaptık.
+2027 yeni yıl görünümünü iPhone ve iPad’de deneyin. Ana sayfada ve kitap detayında karın otomatik başladığını, kaydırırken kar düğmesinin yerinde kaldığını kontrol edin.
+
+Katalogda kategori seçimini, Premium ve VIP ekranlarının açılışını, fatura formunu ve abonelik yönetimini kontrol edin.
+
+Gerçek kartla ödeme denenmedi. TestFlight’ta iyzico üzerinden gerçek ücret alınabilir. Gerçek kart kullanmayın.

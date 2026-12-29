@@ -35,12 +35,14 @@ struct IyzicoCheckoutFlow: ViewModifier {
     @ObservedObject var model: IyzicoCheckoutModel
 
     private enum Route: Equatable {
+        case membership
         case form(IyzicoPlan)
         case payment(URL)
         case result(IyzicoOrder)
     }
 
     private var route: Route? {
+        if model.presenter == .premium, model.displayedScreen != nil { return .membership }
         let state = model.state
         if let url = state.openedOrder?.checkoutURL { return .payment(url) }
         if let result = state.resultOrder { return .result(result) }
@@ -48,15 +50,23 @@ struct IyzicoCheckoutFlow: ViewModifier {
         return nil
     }
 
+    @State private var openedMembership = false
+
     func body(content: Content) -> some View {
-        content.membershipFlow(model).fullScreenCover(isPresented: Binding(get: { route != nil }, set: { if !$0 { dismiss() } })) {
+        content.fullScreenCover(isPresented: Binding(get: { route != nil }, set: { if !$0 { dismiss() } }),
+            onDismiss: {
+                if openedMembership { openedMembership = false; model.membershipClosed() }
+            }) {
             Group {
                 switch route {
+                case .membership:
+                    MembershipPage(model: model) { model.subscriptions.dismiss() }
+                        .onAppear { openedMembership = true }
                 case .form(let plan):
-                    IyzicoBillingFormView(plan: plan, clientKey: model.state.clientKey, busy: model.state.busy,
+                    IyzicoBillingFormView(plan: plan, busy: model.state.busy,
                                           error: model.state.error,
                                           onBack: { model.controller.cancelDraft() },
-                                          onSubmit: { values in Task { await model.controller.submit(values) } })
+                        onSubmit: { values, _, _ in Task { await model.controller.submit(values) } })
                 case .payment(let url):
                     IyzicoPaymentPageView(url: url, endpoint: model.endpoint, failed: model.state.providerPageFailed,
                                           checking: model.state.checking, error: model.state.error,
@@ -75,12 +85,13 @@ struct IyzicoCheckoutFlow: ViewModifier {
                     Color.clear
                 }
             }
-            .interactiveDismissDisabled(model.state.busy)
+            .interactiveDismissDisabled(model.state.busy || route == .membership)
         }
     }
 
     private func dismiss() {
         switch route {
+        case .membership: model.subscriptions.dismiss()
         case .form: model.controller.cancelDraft()
         case .payment: Task { await model.controller.closePayment(returned: false) }
         case .result: model.controller.dismissResult()
@@ -261,31 +272,46 @@ private struct IyzicoHeroStatus: View {
 
 struct IyzicoBillingFormView: View {
     let plan: IyzicoPlan
-    let clientKey: String
     let busy: Bool
     let error: String?
+    var quote: MembershipQuote? = nil
+    var notice: String? = nil
     let onBack: () -> Void
-    let onSubmit: ([IyzicoBillingField: String]) -> Void
+    let onSubmit: ([IyzicoBillingField: String], Bool, Bool) -> Void
 
+    @State var accepted = false
+    @State private var confirmNow = false
     @State private var values: [IyzicoBillingField: String] = [:]
     private var billingValues: [IyzicoBillingField: String] { IyzicoCheckoutPolicy.billingValues(values) }
     @FocusState private var focus: IyzicoBillingField?
 
+    private var ready: Bool {
+        guard let quote else { return IyzicoCheckoutPolicy.isComplete(billingValues) }
+        return (try? quote.checkoutFields(values, recurring: accepted, payNow: confirmNow)) != nil
+    }
+
+    private var subtitle: String {
+        guard let quote else { return IyzicoL10n.text("form.subtitle") }
+        guard let current = quote.from else { return memberText("beginBody") }
+        return memberText("upgradeBody", plan.displayTitle, IyzicoCheckoutPolicy.payAmount(plan.amountMinor), current.title)
+    }
     var body: some View {
         IyzicoPage { palette in
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         IyzicoBackLink(title: IyzicoL10n.text("form.back"), palette: palette, enabled: !busy, action: onBack)
+                            .accessibilityIdentifier(quote == nil ? "iyzico.back" : "membership.back")
                         VStack(alignment: .leading, spacing: 0) {
                             IyzicoPlanSummary(plan: plan)
                             VStack(alignment: .leading, spacing: 15) {
-                                IyzicoBillingSteps(recurring: false, palette: palette)
+                                IyzicoBillingSteps(recurring: quote != nil, palette: palette)
+                                if let notice { Text(notice).foregroundStyle(palette.accent) }
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text(IyzicoL10n.text("form.title"))
+                                    Text(quote == nil ? IyzicoL10n.text("form.title") : memberText(quote?.from == nil ? "begin" : "upgrade"))
                                         .font(.title3.weight(.bold))
                                         .accessibilityAddTraits(.isHeader)
-                                    Text(IyzicoL10n.text("form.subtitle"))
+                                    Text(subtitle)
                                         .font(.subheadline)
                                         .foregroundStyle(palette.muted)
                                 }
@@ -303,6 +329,11 @@ struct IyzicoBillingFormView: View {
                                 }
                                 fields(palette)
                                 securityNote(palette)
+                                if let quote {
+                                    RecurringTerms(plan: plan, accepted: $accepted, invoice: true,
+                                                   upgrade: quote.from != nil, confirmNow: $confirmNow)
+                                        .disabled(busy)
+                                }
                                 Rectangle().fill(palette.line).frame(height: 1)
                                 billingInfo(palette)
                             }
@@ -318,6 +349,7 @@ struct IyzicoBillingFormView: View {
                     .frame(maxWidth: 588)
                     .frame(maxWidth: .infinity)
                 }
+                .accessibilityIdentifier(quote == nil ? "iyzico.scroll" : "membership.scroll")
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: error) { _, newValue in
                     if newValue != nil { withAnimation { proxy.scrollTo("error", anchor: .center) } }
@@ -327,7 +359,7 @@ struct IyzicoBillingFormView: View {
                 .layoutPriority(1)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("iyzico.form")
+        .accessibilityIdentifier(quote == nil ? "iyzico.form" : "membership.form")
     }
 
     @ViewBuilder private func fields(_ palette: IyzicoPalette) -> some View {
@@ -385,7 +417,7 @@ struct IyzicoBillingFormView: View {
                 .onSubmit { advance(from: spec) }
                 .disabled(busy)
                 .accessibilityLabel(IyzicoL10n.text("field.\(spec.rawValue)"))
-                .accessibilityIdentifier("iyzico.field.\(spec.rawValue)")
+                .accessibilityIdentifier((quote == nil ? "iyzico.field." : "membership.") + spec.rawValue)
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 8)
@@ -409,7 +441,8 @@ struct IyzicoBillingFormView: View {
 
     private func securityNote(_ palette: IyzicoPalette) -> some View {
         Label {
-            Text(IyzicoL10n.text("form.security")).font(.footnote).foregroundStyle(palette.muted)
+            Text(quote == nil ? IyzicoL10n.text("form.security") : memberText("security"))
+                .font(.footnote).foregroundStyle(palette.muted)
         } icon: {
             Image(systemName: "checkmark.shield").foregroundStyle(palette.accent)
         }
@@ -439,13 +472,15 @@ struct IyzicoBillingFormView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             IyzicoPrimaryButton(
-                title: busy ? IyzicoL10n.text("checkout.preparing") : IyzicoCheckoutPolicy.payTitle(plan.amountMinor),
-                systemImage: "lock.fill", busy: busy,
-                enabled: IyzicoCheckoutPolicy.isComplete(billingValues), palette: palette,
-                accessibilityID: "iyzico.form.submit"
+                title: busy ? IyzicoL10n.text("checkout.preparing") : (quote == nil
+                    ? IyzicoCheckoutPolicy.payTitle(plan.amountMinor)
+                    : PremiumOffer.cardTitle(price: IyzicoCheckoutPolicy.lira(plan.amountMinor))),
+                systemImage: quote == nil ? "lock.fill" : "creditcard", busy: busy,
+                enabled: ready, palette: palette,
+                accessibilityID: quote == nil ? "iyzico.form.submit" : "membership.pay"
             ) {
                 focus = nil
-                onSubmit(billingValues)
+                onSubmit(quote == nil ? billingValues : values, accepted, confirmNow)
             }
             if focus == nil {
                 IyzicoPaymentMarks(palette: palette)

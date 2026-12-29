@@ -4,6 +4,34 @@ import EkitapligimCore
 
 @MainActor
 final class AIAssistantModelTests: XCTestCase {
+    func testLauncherAfterBookSendsOnceWithoutBookContext() async {
+        let service = AIFixtureService()
+        let model = AIAssistantModel(repository: service)
+        model.activate(account: nil)
+        await model.waitUntilIdle()
+        model.open(bookID: 10)
+        await model.waitUntilIdle()
+        XCTAssertEqual(model.contextBookID, 10)
+        model.openFromLauncher("Bir kitap öner", submit: true)
+        model.openFromLauncher("Bir kitap öner", submit: true)
+        await model.waitUntilIdle()
+        let count = await service.sendCount()
+        XCTAssertEqual(count, 1)
+        XCTAssertNil(model.contextBookID)
+        XCTAssertEqual(model.messages.count, 2)
+    }
+
+    func testLauncherExpandPreservesDraftWithoutSubmitting() async {
+        let service = AIFixtureService()
+        let model = AIAssistantModel(repository: service)
+        model.activate(account: nil)
+        await model.waitUntilIdle()
+        model.openFromLauncher("Bir taslak", submit: false)
+        let count = await service.sendCount()
+        XCTAssertEqual(count, 0)
+        XCTAssertEqual(model.input, "Bir taslak")
+    }
+
     func testDoubleTapDoesNotSendTwice() async throws {
         let service = AIFixtureService()
         await service.configure(delay: true)

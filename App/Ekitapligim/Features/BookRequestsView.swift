@@ -3,6 +3,7 @@ import EkitapligimCore
 
 @MainActor
 struct BookRequestsView: View {
+    @Environment(\.winter) private var winter
     @StateObject private var model = BookRequestsModel()
     @State private var pendingAccess: BookRequestAccessPresentation?
     @EnvironmentObject private var container: AppContainer
@@ -42,6 +43,10 @@ struct BookRequestsView: View {
                         message: errorMessage,
                         retry: { Task { await load() } }
                     )
+                } else if winter {
+                    WinterRequests(model: model, create: presentCreate, vote: { item in
+                        Task { await vote(on: item) }
+                    }, refresh: { Task { await load() } })
                 } else {
                     requestList
                 }

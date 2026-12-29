@@ -16,9 +16,10 @@ enum AIStyle {
 }
 
 struct AIEmblem: View {
+    @Environment(\.winter) private var winter
     var size: CGFloat = 48
     var body: some View {
-        Image("AIAssistantAvatar")
+        Image(winter ? "ny_assistant_avatar" : "AIAssistantAvatar")
             .resizable()
             .scaledToFit()
             .background(Color.white, in: Circle())
@@ -56,7 +57,7 @@ struct AIAssistantView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    quota
+                    if !winter || !model.messages.isEmpty { quota }
                     if model.contextBookID != nil { contextCard }
                     if model.messages.isEmpty { welcome }
                     ForEach(model.messages) { message in
@@ -97,8 +98,10 @@ struct AIAssistantView: View {
                 }
             }
         }
-        .background(AIStyle.background)
-        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .background(winter ? Winter.paper : AIStyle.background)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !winter || !model.messages.isEmpty { composer }
+        }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -216,9 +219,11 @@ struct AIAssistantView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 22) {
             if winter {
-                WinterScene(art: "ny_pusula_960", kicker: AIL10n.text("title"),
-                            title: WinterL10n.text("assistantLead"), accent: WinterL10n.text("assistantEnd"),
-                            subtitle: AIL10n.text("welcomeMessage")) { EmptyView() }.padding(.horizontal, 14)
+                WinterAssistant(model: model, input: $model.input, preview: false,
+                    history: { panel = .history },
+                    settings: {
+                        if model.signedIn { model.loadPreferences(); panel = .preferences } else { panel = .login }
+                    }, submit: { send($0) }).padding(.horizontal, 10).padding(.top, 10)
             } else {
             VStack(spacing: 12) {
                 AIEmblem(size: 92)
@@ -237,11 +242,13 @@ struct AIAssistantView: View {
             .padding(.horizontal, 24)
             .padding(.top, 12)
             }
+            if !winter || model.contextBookID != nil {
             ScrollView(.horizontal) {
                 HStack(spacing: 9) { suggestionButtons }
             }
             .contentMargins(.horizontal, 16, for: .scrollContent)
             .scrollIndicators(.hidden)
+            }
             if let profile = model.bookProfile {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(AIL10n.text("bookProfile")).font(.headline)
@@ -316,7 +323,7 @@ struct AIAssistantView: View {
                 Button { send(); composerFocused = false } label: {
                     Image(systemName: "arrow.up").font(.title3.weight(.bold))
                         .frame(width: 52, height: 52).foregroundStyle(.white)
-                        .background(model.canSend ? AIStyle.blue : AIStyle.muted, in: Circle())
+                        .background(model.canSend ? (winter ? Winter.red : AIStyle.blue) : AIStyle.muted, in: Circle())
                         .accessibilityLabel(AIL10n.text("send"))
                         .accessibilityIdentifier("ai-send")
                 }
@@ -413,6 +420,7 @@ struct AIBookStrip: View {
 }
 
 struct AIMessageView: View {
+    @Environment(\.winter) private var winter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let message: AIMessageDTO, features: AIFeaturesDTO
     let canSend: Bool, confirmed: Set<Int>
@@ -430,7 +438,7 @@ struct AIMessageView: View {
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(14)
-                    .background(AIStyle.blue, in: UnevenRoundedRectangle(
+                    .background(winter ? Winter.pine : AIStyle.blue, in: UnevenRoundedRectangle(
                         topLeadingRadius: 20, bottomLeadingRadius: 20,
                         bottomTrailingRadius: 4, topTrailingRadius: 20
                     ))
@@ -524,6 +532,9 @@ struct AIMessageView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .background(winter ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 18))
+            .overlay { if winter { RoundedRectangle(cornerRadius: 18).strokeBorder(Winter.edge.opacity(0.65)) } }
+            .padding(.horizontal, winter ? 10 : 0)
         }
     }
 }

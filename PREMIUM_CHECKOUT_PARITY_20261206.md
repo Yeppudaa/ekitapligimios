@@ -9,7 +9,27 @@ App Review risk: The embedded card checkout for digital membership can block App
 Guidelines 3.1.1 and 3.1.1(a). The owner chose to keep both buttons. Disclose both payment methods in
 the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#payments)
 
+## Local checkout changes after TestFlight build 57
+
+The new account panel links to the existing subscription manager and Premium screen. Its separate `account_menu` operation requests optional card visibility only. [Local checks](IOS_INTERACTION_AUDIT.md) cover the public catalog and offline state transitions. A real card transaction was not attempted.
+
+Subscriptions and VIP purchases share the same invoice form. The subscription controller still checks renewal consent, immediate payment and upgrade requirements. The existing VIP order and StoreKit paths retain their own payment rules.
+
+The checkout model tracks which screen opened the subscription flow. It waits for the initial quote before presenting the invoice and keeps an existing invoice visible during validation. This prevents Profile and Premium from trying to present the same form.
+
+Two isolated model tests passed on Windows using a fake service. They cover repeated taps, closing and reopening the invoice, and switching accounts while a quote is pending. The SwiftUI navigation test still needs an Apple simulator. No real payment was attempted.
+
 ## iOS 1.1.7 (57) card payments
+
+[Codemagic #33](https://codemagic.io/app/6a5221a644ecae83eeea61ec/build/6b334ae97d35140716818ffa) built [`778074f`](https://github.com/Yeppudaa/ekitapligimios/commit/778074ff722d43f963718e66c9b435ad9bdd1144) on 29 December 2026. Apple finished processing [TestFlight build 57](https://appstoreconnect.apple.com/teams/5349caa7-6ba1-477f-ba50-1f52e9446819/apps/6789584323/testflight/ios/1b04a6d7-cca7-4563-ad6d-e3ea2825dcd8). The initial beta review state was `WAITING_FOR_REVIEW`. There was no App Store submission.
+
+The release passed 622 Core tests, 36 StoreKit, layout and winter tests, 7 iPhone UI tests and 7 iPad navigation tests. None of the three simulator groups skipped a test. The VIP test opened the invoice form after checking both payment options. The recurring plan test checked consent. The lifetime restore test waited for the verified StoreKit test transaction to appear in history, then restored it in a new service and required a second verification. No production payment code changed in these fixes.
+
+The separate [full native run #5](https://codemagic.io/app/6a5221a644ecae83eeea61ec/build/6b334ca8ddf4d4e19cd33191) on the same commit passed 285 of 293 tests. Six AVPlayer tests timed out. Two StoreKit tests passed in the release run and failed in this run. `testRestoreFinishesPurchaseLeftPendingByBackendOutage` found no active subscription at line 342. In `testSemiannualRenewalAndRestore`, the renewal failed to reach verification through `Transaction.updates` before the deadline and StoreKitTest later returned `SKTestErrorDomain Code=6`. See [the wider test results](WINTER_2027.md).
+
+[GitHub Actions 52465466274](https://github.com/Yeppudaa/ekitapligimios/actions/runs/52465466274) repeated the same native group on `778074f` with no source changes. All 622 Core tests and 293 native tests passed, including both restore cases, all 30 Premium purchase tests and all 11 audio runtime tests. The offline server checks passed as well. The failures in Codemagic #5 remain recorded separately.
+
+**No real card payment was attempted.** These results cover the simulated purchase and invoice flows. Live iyzico authorization, 3-D Secure, settlement and renewal remain unverified.
 
 The Turkish copy follows the Android checkout, subscription consent, plan comparison and membership center. StoreKit retains its own provider name, prices, disclosures, purchase, restore and management actions.
 

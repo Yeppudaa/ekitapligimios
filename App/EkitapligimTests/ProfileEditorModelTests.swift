@@ -4,6 +4,24 @@ import EkitapligimCore
 
 @MainActor
 final class ProfileEditorModelTests: XCTestCase {
+    func testMediaRemovalOnlyForCurrentPhotoAndKeepsDraft() async throws {
+        let account = try JSONDecoder().decode(ProfileDTO.self, from: Data(#"{"id":"1","username":"reader","avatarUrl":"https://example.invalid/avatar.jpg"}"#.utf8))
+        let model = ProfileEditorModel()
+        model.configure(profile: account, sessionID: UUID(), save: { _ in account }, upload: { _, _ in },
+                        remove: { XCTAssertEqual($0, .avatar) })
+        model.about = "draft"
+        let missing = await model.remove(kind: .banner) { XCTFail("no banner") }
+        XCTAssertFalse(missing)
+        var refreshed = false
+        let removed = await model.remove(kind: .avatar) {
+            XCTAssertFalse(model.canSave)
+            refreshed = true
+        }
+        XCTAssertTrue(removed && refreshed && model.canSave)
+        XCTAssertEqual(model.about, "draft")
+    }
+
+
     func testLateProfileLoadsAndRefreshPreservesUnsavedDraft() throws {
         let model = ProfileEditorModel()
         let session = UUID()

@@ -83,7 +83,60 @@ struct ModernHomeSpotlight: View {
     @ScaledMetric(relativeTo: .caption) private var minimumCopyWidth = 180.0
     let book: BookDTO
 
+    let library: () -> Void
+    @State private var narrow = false
+
     var body: some View {
+        Group {
+            if winter {
+                let width: CGFloat = narrow ? 88 : 104
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .center, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: narrow ? 12 : 16))
+                layout {
+                    NavigationLink(value: book.id) {
+                        Color.clear.frame(width: width, height: width / 0.68)
+                            .overlay {
+                                EKitapligimRemoteCover(urlString: book.coverUrl, title: book.title, author: book.author,
+                                                       contentMode: .fit)
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .shadow(color: .black.opacity(0.14), radius: 6, y: 4)
+                    }.accessibilityLabel(book.title)
+                    VStack(alignment: .leading, spacing: 6) {
+                        NavigationLink(value: book.id) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(book.title).font(Winter.title(narrow ? 18 : 21).bold()).lineLimit(3)
+                                Text(book.author).font(Winter.sans(12)).lineLimit(1)
+                                if !book.description.isEmpty {
+                                    Text(book.description).font(Winter.sans(11)).lineSpacing(3).lineLimit(2)
+                                }
+                                Label(HomeRefreshL10n.text("next.caption"), systemImage: "book")
+                                    .font(Winter.sans(10)).lineLimit(1)
+                            }.multilineTextAlignment(.leading)
+                        }
+                        HStack(spacing: 6) {
+                            NavigationLink(value: book.id) {
+                                WinterPill(text: HomeRefreshL10n.text("next.action"), arrow: !narrow, style: .pine, compact: true)
+                            }
+                            Button(action: library) {
+                                Image(systemName: "bookmark").frame(width: 48, height: 48)
+                                    .background(.white.opacity(0.86), in: Circle())
+                            }.accessibilityLabel(WinterL10n.text("myShelf"))
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 3)
+                }
+                .foregroundStyle(Winter.ink).padding(13)
+                .background { WinterRecommendationArt() }
+                .clipShape(RoundedRectangle(cornerRadius: 17))
+                .onGeometryChange(for: Bool.self) { $0.size.width < 350 } action: { narrow = $0 }
+            } else { classic }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.nextBook")
+    }
+
+    private var classic: some View {
         NavigationLink(value: book.id) {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
@@ -100,16 +153,11 @@ struct ModernHomeSpotlight: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background {
-                if winter { WinterRecommendationArt() }
-                else { classicArt }
-            }
+            .background { classicArt }
             .clipShape(RoundedRectangle(cornerRadius: 22))
             .contentShape(RoundedRectangle(cornerRadius: 22))
             .overlay { RoundedRectangle(cornerRadius: 22).stroke(winter ? Winter.edge : EKitapligimPalette.border) }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("home.nextBook")
     }
 
     private var classicArt: some View {

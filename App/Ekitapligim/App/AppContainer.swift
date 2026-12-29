@@ -172,6 +172,13 @@ final class AppContainer: ObservableObject {
     let tokenStore: TokenStore
     let apiClient: APIClient
     let assistant: AIAssistantRepository
+    lazy var readerAccount: ReaderAccountRepository = {
+        let client = apiClient
+        return ReaderAccountRepository(webBaseURL: config.webBaseURL, tokens: tokenStore, session: audioURLSession) {
+            _ = try await client.refreshAccessToken(afterUnauthorized: $0)
+        }
+    }()
+
     lazy var giftWheelModel: GiftWheelModel = {
         let directory = (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support"))
@@ -738,8 +745,21 @@ final class AppContainer: ObservableObject {
     }
 
     func updatePassword(currentPassword: String, newPassword: String) async throws {
+        let generation = sessionGeneration
+        guard case .signedIn(let original) = authState else { throw APIClientError.authenticationRequired }
         let response = try await account.updatePassword(currentPassword: currentPassword, newPassword: newPassword)
-        try await applyAuthResponse(response)
+        // The API may have refreshed the access token while changing the password.
+        // Never restore a logged-out account or replace a new user's session.
+        guard let current = try await tokenStore.loadSession(), generation == sessionGeneration,
+              original.belongsToSameAccount(as: current) else { throw APIClientError.authenticationRequired }
+        let changed = Session(accessToken: response.accessToken, refreshToken: response.refreshToken,
+                              username: response.user.username, userID: response.user.userId)
+        guard current.belongsToSameAccount(as: changed),
+              try await tokenStore.replaceSession(changed, ifMatching: current),
+              generation == sessionGeneration else { throw APIClientError.authenticationRequired }
+        await syncAuthSession(changed)
+        guard generation == sessionGeneration else { throw APIClientError.authenticationRequired }
+        await refreshSessionData()
     }
 
     func requestAccountDeletion(currentPassword: String?, reason: String?) async throws {

@@ -158,25 +158,45 @@ struct AIAssistantLauncher: View {
     @Binding var isCollapsed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let action: () -> Void
+    @State private var preview = false
+    @State private var draft = ""
+    @State private var expand = false
 
     var body: some View {
         if model.showLauncher {
             Button {
-                action()
+                if winter {
+                    draft = model.contextBookID == nil ? model.input : ""
+                    preview = true
+                } else { action() }
             } label: {
                 ViewThatFits(in: .horizontal) {
-                    launcherLabel(expanded: !isCollapsed).fixedSize(horizontal: true, vertical: false)
+                    launcherLabel(expanded: !winter && !isCollapsed).fixedSize(horizontal: true, vertical: false)
                     launcherLabel(expanded: false)
                 }
                 .foregroundStyle(.white)
                 .padding(7)
-                .padding(.trailing, isCollapsed ? 0 : 9)
+                .padding(.trailing, winter || isCollapsed ? 0 : 9)
                 .frame(minWidth: 52, minHeight: 52)
-                .background(AIStyle.gradient, in: Capsule())
+                .background(winter ? Winter.sky : AIStyle.gradient, in: Capsule())
+                .overlay { if winter { Capsule().strokeBorder(Winter.gold, lineWidth: 1.5) } }
                 .contentShape(Capsule())
                 .shadow(color: AIStyle.navy.opacity(0.20), radius: 10, y: 4)
             }
             .buttonStyle(.plain)
+            .sheet(isPresented: $preview, onDismiss: {
+                if expand { expand = false; action() }
+            }) {
+                ScrollView {
+                    WinterAssistant(model: model, input: $draft, preview: true,
+                        history: { openAssistant(draft, send: false) },
+                        settings: { preview = false },
+                        submit: { openAssistant($0, send: true) })
+                        .padding(.bottom, 18).frame(maxWidth: 760)
+                }.background(Winter.paper.ignoresSafeArea()).scrollDismissesKeyboard(.interactively)
+                    .presentationDetents([.fraction(0.8), .large])
+                    .onChange(of: model.signedIn) { _, _ in draft = ""; expand = false; preview = false }
+            }
             .accessibilityIdentifier("ai-launcher")
             .accessibilityLabel(AIL10n.text("title"))
             .accessibilityValue(AIL10n.text(isCollapsed ? "launcherCollapsed" : "launcherExpanded"))
@@ -193,6 +213,14 @@ struct AIAssistantLauncher: View {
                     }
             )
         }
+    }
+
+    private func openAssistant(_ value: String, send: Bool) {
+        guard preview && !expand else { return }
+        guard !model.busy else { return }
+        model.openFromLauncher(value, submit: send)
+        expand = true
+        preview = false
     }
 
     private func launcherLabel(expanded: Bool) -> some View {

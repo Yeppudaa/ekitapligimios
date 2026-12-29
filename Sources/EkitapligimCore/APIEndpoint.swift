@@ -876,6 +876,10 @@ public extension APIEndpoint {
         )
     }
 
+    static func removeProfileImage(kind: ProfileImageKind) -> APIEndpoint {
+        APIEndpoint(method: .delete, path: "me/\(kind.rawValue)", requiresAuthentication: true)
+    }
+
     static func uploadProfileImage(kind: ProfileImageKind, fileName: String, mimeType: String, data: Data) -> APIEndpoint {
         APIEndpoint(
             method: .post,

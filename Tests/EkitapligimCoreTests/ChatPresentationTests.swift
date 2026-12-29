@@ -25,6 +25,19 @@ final class ChatPresentationTests: XCTestCase {
         }
     }
 
+    func testRoleFramesPreserveAvatarAndProfileLink() throws {
+        for role in ["admin", "premium", "vip"] {
+            let url = "https://example.invalid/images/" + role + ".png"
+            let sender = try message(["avatar_url": url, "role_type": role, "is_admin": role == "admin",
+                                      "is_premium": role == "premium", "is_vip_supporter": role == "vip"])
+            XCTAssertEqual(sender.avatarUrl, url)
+            XCTAssertEqual(sender.profileMemberID, "9")
+            XCTAssertEqual(sender.hasPremiumUsername, role == "premium")
+            XCTAssertEqual(sender.hasVipUsername, role == "vip")
+            XCTAssertEqual(sender.isAdmin, role == "admin")
+        }
+    }
+
     func testStaffAndSyntheticMessagesNeverReceivePremiumDecoration() throws {
         for key in ["is_admin", "is_moderator", "is_staff", "is_bot", "is_announcement"] {
             XCTAssertFalse(try message(["is_premium": true, key: true]).hasPremiumUsername, key)

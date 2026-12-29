@@ -17,6 +17,42 @@ final class AudioCatalogModel: ObservableObject {
     private var successfulPage = 0
     private var successfulPageCount = 1
     private var failedRequest: AudioCatalogPageRequest?
+    @Published private var shelfStates: [Int: AudioUserStateDTO] = [:]
+    @Published private(set) var shelfError: String?
+    private var shelfOperations = Set<Int>()
+    private var shelfSession = UUID()
+
+    func resetShelf() {
+        shelfSession = UUID()
+        shelfStates.removeAll()
+        shelfOperations.removeAll()
+        shelfError = nil
+    }
+
+    func currentState(_ book: AudioBookDTO) -> AudioUserStateDTO { shelfStates[book.id] ?? book.state }
+
+    func toggleShelf(_ book: AudioBookDTO, field: AudioShelfField, account: String) async -> Bool? {
+        guard shelfOperations.insert(book.id).inserted else { return nil }
+        let session = shelfSession
+        defer { if session == shelfSession { shelfOperations.remove(book.id) } }
+        var next = currentState(book)
+        let value: Bool
+        switch field {
+        case .favorite: next.favorite.toggle(); value = next.favorite
+        case .saved: next.saved.toggle(); value = next.saved
+        case .later: next.later.toggle(); value = next.later
+        }
+        shelfError = nil
+        do {
+            try await repository.shelf(bookID: book.id, field: field, value: value, account: account)
+            guard session == shelfSession else { return nil }
+            shelfStates[book.id] = next
+            return value
+        } catch {
+            if session == shelfSession && !Task.isCancelled { shelfError = AudioL10n.error(error) }
+            return nil
+        }
+    }
     var hasMore: Bool {
         successfulCriteria == AudioCatalogCriteria(filters) && successfulPage > 0 && successfulPage < successfulPageCount
     }

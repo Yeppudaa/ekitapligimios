@@ -27,14 +27,10 @@ private struct MembershipPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content.fullScreenCover(isPresented: Binding(get: {
-            enabled && model.membership.screen != nil
-        }, set: { if !$0 { model.subscriptions.dismiss() } }), onDismiss: {
-            model.consentPlan = nil
+            enabled && model.presenter == .profile && model.displayedScreen != nil
+        }, set: { if !$0, model.presenter == .profile { model.subscriptions.dismiss() } }), onDismiss: {
+            model.membershipClosed()
             if openPlans { openPlans = false; plans?() }
-            Task {
-                await model.controller.refresh(reportFailure: false)
-                await model.refreshOptions()
-            }
         }) {
             MembershipPage(model: model) {
                 openPlans = true
@@ -45,7 +41,7 @@ private struct MembershipPresenter: ViewModifier {
     }
 }
 
-private struct MembershipPage: View {
+struct MembershipPage: View {
     @ObservedObject var model: IyzicoCheckoutModel
     let plans: () -> Void
     @State private var failed = false
@@ -55,7 +51,13 @@ private struct MembershipPage: View {
 
     var body: some View {
         Group {
-            if case .provider(let form) = state.screen {
+            if case .invoice(let quote) = model.displayedScreen, !quote.needsStop {
+                IyzicoBillingFormView(plan: quote.plan, busy: state.busy, error: state.error,
+                    quote: quote, notice: state.notice, onBack: { flow.dismiss() },
+                    onSubmit: { values, accepted, now in
+                        Task { await flow.submit(values, recurring: accepted, payNow: now) }
+                    }, accepted: quote.from == nil && model.consentPlan == quote.plan)
+            } else if case .provider(let form) = model.displayedScreen {
                 IyzicoPaymentPageView(form: form, url: flow.endpoint, endpoint: flow.endpoint,
                     failed: failed, checking: state.busy, error: state.error,
                     onBack: { failed = false; Task { await flow.check() } },
@@ -69,9 +71,9 @@ private struct MembershipPage: View {
                             if state.busy { ProgressView().frame(maxWidth: .infinity) }
                             if let notice = state.notice { Text(notice).foregroundStyle(Winter.pine) }
                             if let error = state.error { Text(error).foregroundStyle(Winter.red) }
-                            switch state.screen {
+                            switch model.displayedScreen {
                             case .invoice(let quote):
-                                MembershipInvoice(quote: quote, flow: flow, accepted: quote.from == nil && model.consentPlan == quote.plan)
+                                MembershipUpgradeStop(quote: quote, flow: flow)
                                     .id(quote.from?.mode ?? "new")
                             case .center:
                                 if let center = state.center {
@@ -175,20 +177,15 @@ struct RecurringTerms: View {
     }
 }
 
-private struct MembershipInvoice: View {
+private struct MembershipUpgradeStop: View {
     let quote: MembershipQuote
     let flow: IyzicoMembershipController
-    @State private var buyer: [IyzicoBillingField: String] = [:]
-    @State var accepted: Bool
-    @State private var confirmNow = false
     @State private var confirmStop = false
 
     var body: some View {
         let plan = quote.plan
         let price = IyzicoCheckoutPolicy.payAmount(plan.amountMinor)
-        let ready = (try? quote.checkoutFields(buyer, recurring: accepted, payNow: confirmNow)) != nil
         IyzicoPlanSummary(plan: plan).clipShape(RoundedRectangle(cornerRadius: 18))
-        if !quote.needsStop { IyzicoBillingSteps(recurring: true, palette: .current(.light)) }
         Text(memberText(quote.from == nil ? "begin" : "upgrade")).font(.title2.bold())
         if quote.needsStop, let current = quote.from {
             Text(memberText("immediate")).bold()
@@ -200,35 +197,6 @@ private struct MembershipInvoice: View {
             }
             .buttonStyle(.borderedProminent).foregroundStyle(.white).disabled(!confirmStop)
             .accessibilityIdentifier("membership.upgrade.stop")
-        } else {
-            if let current = quote.from {
-                Text(memberText("upgradeBody", plan.displayTitle, price, current.title))
-            } else {
-                Text(memberText("beginBody"))
-            }
-            ForEach([IyzicoBillingField.name, .surname, .phone, .city], id: \.self) { field in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(IyzicoL10n.text("field." + field.rawValue)).font(.subheadline.bold())
-                    TextField(IyzicoL10n.text("field." + field.rawValue + ".hint"),
-                              text: Binding(get: { buyer[field] ?? "" }, set: { buyer[field] = $0 }))
-                        .keyboardType(field == .phone ? .phonePad : .default)
-                        .textContentType(field == .phone ? .telephoneNumber : nil)
-                        .textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                        .accessibilityIdentifier("membership." + field.rawValue)
-                }
-            }
-            Text(memberText("security")).font(.subheadline)
-            DisclosureGroup(IyzicoL10n.text("form.whyTitle")) { Text(IyzicoL10n.text("form.whyBody")) }
-            RecurringTerms(plan: plan, accepted: $accepted, invoice: true, upgrade: quote.from != nil, confirmNow: $confirmNow)
-            Button {
-                Task { await flow.submit(buyer, recurring: accepted, payNow: confirmNow) }
-            } label: {
-                Text(PremiumOffer.cardTitle(price: IyzicoCheckoutPolicy.lira(plan.amountMinor))).font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 46)
-            }
-            .buttonStyle(.borderedProminent).tint(Winter.pine)
-            .foregroundStyle(ready ? Color.white : Winter.ink).disabled(!ready)
-            .accessibilityIdentifier("membership.pay")
         }
     }
 }

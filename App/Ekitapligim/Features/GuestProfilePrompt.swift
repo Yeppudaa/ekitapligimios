@@ -2,13 +2,32 @@ import SwiftUI
 import EkitapligimCore
 
 struct GuestProfilePrompt: View {
+    @Environment(\.winter) private var winter
     var statusMessage: String?
     let onLogin: () -> Void
     let onRegister: () -> Void
 
+    @ViewBuilder private var guestActions: some View {
+        Button(action: onLogin) { WinterPill(text: WinterL10n.text("login"), compact: true) }
+            .accessibilityIdentifier("profile.guest.login")
+        Button(action: onRegister) { WinterPill(text: WinterL10n.text("register"), style: .outline, compact: true) }
+            .accessibilityIdentifier("profile.guest.register")
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if winter {
+                    WinterScene(art: "ny_member_900", kicker: WinterL10n.text("premiumBrand"), title: WinterL10n.text("salon.head"),
+                                accent: WinterL10n.text("portrait.guest"), subtitle: WinterL10n.text("portrait.guestBody"),
+                                pictureFirst: true, base: Color(hex: 0x052E38)) {
+                        if let statusMessage { Text(statusMessage).font(Winter.sans(13)).foregroundStyle(Winter.gold) }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { guestActions }.fixedSize()
+                            VStack { guestActions }
+                        }.buttonStyle(.plain)
+                    }
+                } else {
                 CommunityHero(eyebrow: text("guest.eyebrow"), title: text("guest.hero"))
                 CommunityCard {
                     VStack(alignment: .leading, spacing: 14) {
@@ -38,10 +57,11 @@ struct GuestProfilePrompt: View {
                         benefit("guest.resume", icon: "bookmark")
                     }
                 }
+                }
             }
-            .frame(maxWidth: 680).padding(18).frame(maxWidth: .infinity)
+            .frame(maxWidth: 680).padding(winter ? 10 : 18).frame(maxWidth: .infinity)
         }
-        .background(CommunityStyle.page.ignoresSafeArea())
+        .background((winter ? Winter.paper : CommunityStyle.page).ignoresSafeArea())
         .accessibilityIdentifier("profile.guest")
     }
 

@@ -75,7 +75,7 @@ private struct PremiumContentView: View {
                         if winter {
                             WinterScene(art: "ny_crown", kicker: WinterL10n.text("premiumBrand"), title: WinterL10n.text("coverTitle"),
                                         accent: WinterL10n.text("coverEnd"), subtitle: WinterL10n.text("premiumIntro"),
-                                        height: 190) {
+                                        aspect: 2.0) {
                                 if geometry.size.width < 380 || textSize > .large {
                                     VStack { winterActions(proxy) }
                                 } else {
@@ -241,7 +241,7 @@ private struct PremiumContentView: View {
                 Text(memberText("otherPlans")).font(Winter.title(22))
             }
             if isSignedIn {
-                Button { Task { await iyzico.subscriptions.showCenter() } } label: {
+                Button { Task { await iyzico.presentMembership(from: .premium) } } label: {
                     Label(IyzicoL10n.text("member.title"), systemImage: "creditcard").frame(minHeight: 44)
                 }
                 .disabled(paymentInProgress)
@@ -303,7 +303,8 @@ private struct PremiumContentView: View {
                         PremiumCheckoutPanel(
                             offer: offer,
                             isSignedIn: isSignedIn,
-                            cardBusy: iyzico.state.busy && iyzico.state.draftPlanID == offer.card?.id,
+                            cardBusy: (iyzico.state.busy && iyzico.state.draftPlanID == offer.card?.id)
+                                || (iyzico.presenter == .premium && iyzico.membership.busy && iyzico.displayedScreen == nil),
                             appStoreBusy: offer.appStore.map { storeKit.state == .purchasing(productID: $0.id) } ?? false,
                             cardEnabled: offer.card?.canPurchase == true && (offer.card?.isSubscription == true || offer.card?.isSinglePayment == true) && !cardBlocked,
                             appStoreEnabled: !isBusy && !paymentInProgress && !iyzico.state.awaitingPayment,
@@ -353,7 +354,7 @@ private struct PremiumContentView: View {
             return
         }
         if plan.isSubscription {
-            Task { await iyzico.subscriptions.choose(plan) }
+            Task { await iyzico.presentMembership(from: .premium, plan: plan) }
         } else if plan.isSinglePayment {
             iyzico.controller.choose(plan)
         }

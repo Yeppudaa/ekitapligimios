@@ -23,23 +23,30 @@ import EkitapligimCore
                 ScrollView {
                     VStack(spacing: 0) {
                         if winter {
-                            VStack(spacing: 10) {
-                                Text(WheelL10n.text("club")).font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
-                                Text(WheelL10n.text("title")).font(Winter.title(32)).foregroundStyle(.white)
-                                Text(LocalizedStringKey(WheelL10n.text("intro"))).font(Winter.sans(14)).foregroundStyle(Winter.mist)
-                                wheelStage
+                            let wide = geometry.size.width - 32 >= 660 && fontScale < 1.4
+                            Group {
+                                if wide {
+                                    HStack(spacing: 16) {
+                                        wheelStage
+                                        VStack(spacing: 8) { winterTitle; winterControls(scroll) }.frame(maxWidth: .infinity)
+                                    }.padding(18)
+                                } else {
+                                    VStack(spacing: 6) { winterTitle; wheelStage; winterControls(scroll) }
+                                        .padding(.horizontal, 15).padding(.top, 21).padding(.bottom, 44)
+                                }
                             }
-                            .multilineTextAlignment(.center).padding(18)
-                            .background { WinterArtwork(name: "ny_gece_1320").overlay(Winter.night.opacity(0.26)) }
-                            .clipShape(RoundedRectangle(cornerRadius: 22)).id("top")
-                            spinCard(scroll: scroll).padding(.top, 14)
+                            .multilineTextAlignment(.center)
+                            .background { WinterArtwork(name: wide ? "ny_gece_1320" : "ny_mobil_900", focus: 0.5) }
+                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                            .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Winter.edge) }.id("top")
                         } else {
                         hero.id("top")
                         stage(wide: geometry.size.width >= 720 && !dynamicTypeSize.isAccessibilitySize, scroll: scroll)
                         }
                         legend.padding(.top, 36)
                         winners.padding(.top, 32)
-                        instructions.padding(.top, 32)
+                        if winter { winterWallet.padding(.top, 16) }
+                        instructions.padding(.top, 32).id("wheel.instructions")
                         history.padding(.top, 28)
                         Button(WheelL10n.text("backToWheel")) {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { scroll.scrollTo("top", anchor: .top) }
@@ -118,17 +125,60 @@ import EkitapligimCore
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(GiftWheelPalette.color(0xEEE3EC), lineWidth: 1))
         .font(font(10)).foregroundStyle(GiftWheelPalette.color(0x776687))
     }
+    @ViewBuilder private var winterTitle: some View {
+        Text(WinterL10n.text("wheel.kicker")).font(Winter.sans(11, bold: true)).foregroundStyle(Winter.gold)
+        (Text(WinterL10n.text("wheel.title") + " ").font(Winter.title(37)).foregroundColor(Winter.cream)
+         + Text(WinterL10n.text("wheel.end")).font(Winter.title(37, italic: true)).foregroundColor(Winter.gold))
+            .minimumScaleFactor(0.84)
+        Text(WinterL10n.text("wheel.intro")).font(Winter.sans(14, bold: true)).lineSpacing(3)
+            .foregroundStyle(Winter.cream).frame(maxWidth: 284)
+    }
+
+    @ViewBuilder private func winterControls(_ scroll: ScrollViewProxy) -> some View {
+        if isSignedIn, !state.loading, let status = state.status {
+            Text(availability(status)).font(Winter.sans(13)).foregroundStyle(Winter.cream)
+        }
+        if state.waitSeconds > 0 && !state.spinning { countdown }
+        if let prize = state.prize { result(prize).id("result") }
+        if let error = state.error {
+            Text(error).foregroundStyle(Winter.cream).accessibilityIdentifier("gift-wheel-error")
+        }
+        Button { act(scroll) } label: {
+            WinterPill(text: actionTitle, icon: "gift.fill", arrow: canAct)
+        }.buttonStyle(.plain).disabled(!canAct).opacity(canAct ? 1 : 0.65).accessibilityIdentifier("gift-wheel-spin")
+        Button(WinterL10n.text("wheel.help")) {
+            withAnimation(reduceMotion ? nil : .easeInOut) { scroll.scrollTo("wheel.instructions", anchor: .top) }
+        }.foregroundStyle(Winter.gold).font(Winter.sans(14, bold: true)).frame(minHeight: 44)
+    }
+
+    private func act(_ scroll: ScrollViewProxy) {
+        if login { onLogin() }
+        else if retryLoad { Task { await model.controller.refresh() } }
+        else {
+            // Position the wheel before starting its first timed frame.
+            scroll.scrollTo("wheel", anchor: .top)
+            Task { await model.controller.spin() }
+        }
+    }
+
+    private var winterWallet: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(WinterL10n.text("coverTitle").uppercased()).font(Winter.sans(11)).tracking(2).foregroundStyle(Winter.gold)
+                Text(WinterL10n.text("wheel.wallet")).font(Winter.title(20).bold())
+                Text(state.wallet.label).font(Winter.title(27).bold()).foregroundStyle(Winter.gold)
+                Text(state.wallet.description).font(Winter.sans(13))
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Image("ny_cuzdan").resizable().scaledToFit().frame(width: 80, height: 80).accessibilityHidden(true)
+        }.padding(18).foregroundStyle(Winter.cream)
+            .background(LinearGradient(colors: [Color(hex: 0x042C34), Color(hex: 0x14695F)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18))
+            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Winter.gold.opacity(0.25), lineWidth: 3) }
+    }
+
     private var wheelStage: some View {
         VStack(spacing: 18) {
             GiftWheelDisc(rotation: reduceMotion ? GiftWheelMotion.initialRotation : state.rotation, segments: state.segments)
-                .overlay { if winter {
-                    GeometryReader { geometry in
-                        Image("ny_wheel_kupa").resizable().scaledToFit().padding(6)
-                            .frame(width: geometry.size.width * 0.16, height: geometry.size.width * 0.16)
-                            .background(Winter.navy, in: Circle()).position(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                            .accessibilityHidden(true)
-                    }
-                } }
                 .frame(maxWidth: 490).padding(.top, 22).id("wheel")
                 .accessibilityValue(state.spinning ? WheelL10n.text("spinning") : WheelL10n.text("discIdle"))
             if reduceMotion && state.spinning {
@@ -161,15 +211,7 @@ import EkitapligimCore
                 Text(error).font(font(12)).foregroundStyle(GiftWheelPalette.color(0xAE3C4D)).padding(.top, 14)
                     .accessibilityIdentifier("gift-wheel-error")
             }
-            Button {
-                if login { onLogin() }
-                else if retryLoad { Task { await model.controller.refresh() } }
-                else {
-                    // Position the wheel before starting its first timed frame.
-                    scroll.scrollTo("wheel", anchor: .top)
-                    Task { await model.controller.spin() }
-                }
-            } label: {
+            Button { act(scroll) } label: {
                 HStack(spacing: 8) {
                     Text(actionTitle).font(font(13, .bold)).frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -249,7 +291,11 @@ import EkitapligimCore
             sectionTitle("winnersKicker", "winnersTitle")
             VStack(spacing: 8) {
                 if state.winners.isEmpty {
-                    Image(systemName: "gift").font(.system(size: 28)).foregroundStyle(GiftWheelPalette.gold).accessibilityHidden(true)
+                    if winter {
+                        Image("ny_wheel_kupa").resizable().scaledToFit().frame(width: 76, height: 76).accessibilityHidden(true)
+                    } else {
+                        Image(systemName: "gift").font(.system(size: 28)).foregroundStyle(GiftWheelPalette.gold).accessibilityHidden(true)
+                    }
                     Text(WheelL10n.text(!isSignedIn ? "winnersLogin" : (state.winnersError ? "winnersError" : (state.loading ? "winnersLoading" : "winnersEmpty"))))
                         .font(font(14, .semibold)).foregroundStyle(GiftWheelPalette.ink).padding(.top, 4)
                     Text(WheelL10n.text("winnersDescription")).font(font(11)).lineSpacing(5).foregroundStyle(GiftWheelPalette.muted)

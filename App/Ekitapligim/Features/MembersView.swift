@@ -180,11 +180,23 @@ private struct MemberRow: View {
 }
 
 struct CommunityMemberAvatar: View {
+    @Environment(\.winter) private var winter
     let member: MemberDTO
     let size: CGFloat
     @ViewBuilder
     var body: some View {
-        if member.isVipSupporter {
+        if winter {
+            let admin = member.roleType.lowercased() == "admin"
+            let framed = admin || member.isVipSupporter || member.isPremium
+            ZStack {
+                EKAvatar(urlString: member.avatarUrl, username: member.username, size: framed ? size * 0.74 : size,
+                         background: Winter.cream, foreground: Winter.navy).clipShape(Circle())
+                if framed {
+                    Image(admin ? "ny_admin_frame" : member.isVipSupporter ? "ny_vip_frame" : "ny_premium_frame")
+                        .resizable().scaledToFit().accessibilityHidden(true)
+                }
+            }.frame(width: size, height: size)
+        } else if member.isVipSupporter {
             VipAvatarFrame(size: size + 10) { diameter in
                 EKAvatar(urlString: member.avatarUrl, username: member.username, size: diameter, cornerRadius: 0,
                     background: Color(hex: 0x2C2954), foreground: VipStyle.mint)
@@ -222,6 +234,7 @@ struct MemberProfileView: View {
 
 @MainActor
 private struct MemberProfileContentView: View {
+    @Environment(\.winter) private var winter
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let memberID: String
@@ -385,7 +398,16 @@ private struct MemberProfileContentView: View {
 
     @ViewBuilder
     private func memberHero(_ profile: MemberProfileDTO) -> some View {
-        if profile.member.isVipSupporter && profile.canViewProfile {
+        if winter && profile.canViewProfile {
+            let member = profile.member
+            WinterPortrait(username: member.username, avatar: member.avatarUrl, banner: profile.bannerUrl,
+                           admin: member.roleType.lowercased() == "admin", vip: member.isVipSupporter,
+                           premium: member.isPremium, verified: member.showVerifiedBadge, staff: member.isStaff) {
+                HStack { vipChips(profile) }
+                if let joined = EKitapligimFormat.date(member.registerDate) { Text(L10n.profileJoinedOn(joined)).font(.caption) }
+                if let seen = EKitapligimFormat.date(member.lastActivity) { Text(L10n.profileLastSeen(seen)).font(.caption) }
+            }
+        } else if profile.member.isVipSupporter && profile.canViewProfile {
             vipMemberHero(profile)
         } else {
             standardMemberHero(profile)
@@ -503,7 +525,29 @@ private struct MemberProfileContentView: View {
         .foregroundStyle(CommunityStyle.muted)
     }
 
-    private func statsBand(_ profile: MemberProfileDTO) -> some View {
+    @ViewBuilder private func statsBand(_ profile: MemberProfileDTO) -> some View {
+        if winter && profile.canViewProfile {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: dynamicTypeSize.isAccessibilitySize ? 2 : 3), spacing: 8) {
+                portraitStat(profile.member.messageCount, L10n.profileStatMessages, "bubble.left.and.bubble.right")
+                portraitStat(profile.member.reactionScore, L10n.profileStatReactions, "rosette")
+                portraitStat(profile.favoriteCount, WinterL10n.text("portrait.favorites"), "heart")
+                Button { section = .library } label: { portraitStat(profile.readingCount, L10n.membersStatReading, "book") }
+                Button { section = .library } label: { portraitStat(profile.readCount, L10n.membersStatRead, "checkmark.circle") }
+                Button { section = .library } label: { portraitStat(profile.listedCount, L10n.membersStatListed, "bookmark") }
+            }.buttonStyle(.plain).padding(10).background(.white, in: RoundedRectangle(cornerRadius: 16))
+                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: 0xEBDAC1)) }
+        } else { standardStats(profile) }
+    }
+
+    private func portraitStat(_ count: Int, _ title: String, _ icon: String) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon).foregroundStyle(Winter.pine)
+            Text(EKitapligimFormat.count(count)).font(Winter.title(17).bold()).foregroundStyle(Winter.ink)
+            Text(title).font(Winter.sans(11)).foregroundStyle(Color(hex: 0x4E6378))
+        }.frame(maxWidth: .infinity, minHeight: 48).accessibilityElement(children: .combine)
+    }
+
+    private func standardStats(_ profile: MemberProfileDTO) -> some View {
         CommunityCard {
             VStack(spacing: 17) {
                 (dynamicTypeSize.isAccessibilitySize
@@ -541,10 +585,19 @@ private struct MemberProfileContentView: View {
             HStack(spacing: 9) {
                 ForEach(MemberProfileSection.allCases) { item in
                     Button { section = item } label: {
+                        if winter {
+                            Label(item.title, systemImage: item.icon).font(Winter.sans(14, bold: true))
+                                .foregroundStyle(section == item ? Winter.gold : Color(hex: 0x465E75))
+                                .padding(.horizontal, 12).frame(minHeight: 46)
+                                .background(section == item ? Winter.navy : .clear)
+                                .overlay(alignment: .bottom) { if section == item { Winter.gold.frame(height: 3) } }
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 13, topTrailingRadius: 13))
+                        } else {
                         Text(item.title).font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 17).padding(.vertical, 13).frame(minHeight: 44)
                             .foregroundStyle(section == item ? .white : CommunityStyle.muted)
                             .background(section == item ? CommunityStyle.ink : .white, in: Capsule())
+                        }
                             .overlay { Capsule().strokeBorder(section == item ? .clear : CommunityStyle.border) }
                     }.buttonStyle(.plain).accessibilityAddTraits(section == item ? .isSelected : [])
                         .accessibilityIdentifier("member.tab.\(item.rawValue)")
@@ -912,6 +965,15 @@ private struct MemberConversationRoute: Identifiable, Hashable {
 
 private enum MemberProfileSection: String, CaseIterable, Identifiable {
     case profile, library, about, activity
+
+    var icon: String {
+        switch self {
+        case .profile: "person"
+        case .library: "book"
+        case .about: "info.circle"
+        case .activity: "clock.arrow.circlepath"
+        }
+    }
 
     var id: String { rawValue }
 

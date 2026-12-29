@@ -20,7 +20,11 @@ final class WinterAppearanceTests: XCTestCase {
         for name in ["yilbasi", "kitaplik", "bogaz", "ornaments", "hat", "logo", "stars", "dal", "masal",
                      "tren", "kupa", "kedili", "mektup", "kose", "okuma", "daily_selection", "new_arrivals",
                      "genre_discovery", "genre_roman", "genre_fantastik", "genre_kisisel_gelisim",
-                     "genre_edebiyat", "genre_psikoloji", "genre_tarih", "genre_bilim", "genre_cocuk"] {
+                     "genre_edebiyat", "genre_psikoloji", "genre_tarih", "genre_bilim", "genre_cocuk",
+                     "mobil_900", "pul_0", "pul_1", "pul_2", "pul_3", "pul_4", "pul_5", "kitaplar", "kitap",
+                     "more_720", "seals_720", "simgeler_400", "turler_1344", "cuzdan", "ses_1120",
+                     "admin_frame", "premium_frame", "vip_frame", "pusula_960", "desk_900", "tramvay_1080",
+                     "posta_960", "kutuphane_1080", "kalem_990", "istanbul_1080", "hediye", "wheel_kupa"] {
             XCTAssertNotNil(UIImage(named: "ny_" + name), name)
         }
     }

@@ -16,7 +16,7 @@ struct ModernHeroView: View {
 
     var body: some View {
         if winter && artwork == "agenda_reader_community" {
-            WinterScene(art: "ny_tramvay_1080", kicker: eyebrow, title: title, subtitle: subtitle, height: 170) {
+            WinterScene(art: "ny_tramvay_1080", kicker: eyebrow, title: title, subtitle: subtitle) {
                 if let actionTitle, let action {
                     Button(action: action) { WinterPill(text: actionTitle, icon: "pencil") }.buttonStyle(.plain)
                 }

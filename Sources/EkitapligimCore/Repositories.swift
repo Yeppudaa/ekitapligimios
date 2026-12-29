@@ -340,6 +340,11 @@ public struct ProfileRepository: Sendable {
         try await apiClient.request(.myAudioComments(page: page), as: MyAudioCommentsPageDTO.self)
     }
 
+    public func removeImage(kind: ProfileImageKind) async throws {
+        let response = try await apiClient.request(.removeProfileImage(kind: kind), as: SuccessResponse.self)
+        guard response.success else { throw APIClientError.invalidResponse }
+    }
+
     public func uploadImage(kind: ProfileImageKind, fileName: String, mimeType: String, data: Data) async throws -> ProfileMediaDTO {
         try await apiClient.request(
             .uploadProfileImage(kind: kind, fileName: fileName, mimeType: mimeType, data: data),

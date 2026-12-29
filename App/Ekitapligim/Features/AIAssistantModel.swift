@@ -51,6 +51,23 @@ final class AIAssistantModel: ObservableObject {
         contextBookID = id; self.book = book
         refresh()
     }
+    /// A question from the home widget starts outside the current book.
+    /// send() will recheck the account and quota before submitting the message.
+    func openFromLauncher(_ value: String, submit: Bool) {
+        guard !busy else { return }
+        if contextBookID != nil {
+            invalidate()
+            contextBookID = nil
+            book = nil
+            bookProfile = nil
+            conversation = nil
+            confirmedActions = []
+            uncertain = false
+        }
+        input = value
+        if submit && canSend { send() }
+    }
+
     func resolveBook(_ id: Int, repository: BookRepository) async {
         let stamp = generation
         guard let value = try? await repository.book(id: id), current(stamp), contextBookID == id else { return }

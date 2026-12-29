@@ -1,5 +1,11 @@
 # App Store Metadata Draft
 
+## 57 sonrasındaki yerel çalışma için test taslağı
+
+Profilim üzerinden Hesabımı yönet kartlarını, aramayı ve gizlilik ayarlarını kontrol edin. Okur Sohbeti’nde yönetici, Premium ve VIP hesaplarının fotoğraflarını, Kitap Gündemi’nde dört paylaşım türünü ve yan menüde Üyeler ile Kitap İstekleri bağlantılarını deneyin. Fatura formunu kapatıp yeniden açın. Gerçek kart kullanmayın.
+
+Bu taslak Apple’a gönderilmedi. [Doğrulama kapsamı](IOS_INTERACTION_AUDIT.md)
+
 ## 2027 yeni yıl görünümü için Türkçe güncelleme taslağı
 
 Yeni yıl kitaplığındaki 14 kitabı keşfedin. Karlı İstanbul manzarası eşliğinde kitap kapaklarına dokunarak yakından bakın. Ana sayfada ve kitap detayında kar tanesi düğmesiyle yağışı durdurup yeniden başlatabilirsiniz.
@@ -20,6 +26,22 @@ App Store Connect confirmed the following customer prices for Türkiye. The sele
 The four subscription changes apply to new subscribers in Türkiye. Existing subscribers retain their current prices. Lifetime and VIP use Türkiye as the base storefront and Apple generates equivalent prices for the other storefronts. The app reads localized App Store prices from StoreKit. [App Store Connect subscriptions](https://appstoreconnect.apple.com/apps/6789584323/distribution/subscriptions) · [In-app purchases](https://appstoreconnect.apple.com/apps/6789584323/distribution/iaps)
 
 ## TestFlight 1.1.7 (57)
+
+29 Aralık 2026'da [Codemagic #33](https://codemagic.io/app/6a5221a644ecae83eeea61ec/build/6b334ae97d35140716818ffa) imzalı Production IPA'yı yükledi. `verify-testflight-ipa.py` dosyanın sürümünü, imzasını, üretim API adresini ve yetkilerini doğruladı. Apple [build 57](https://appstoreconnect.apple.com/teams/5349caa7-6ba1-477f-ba50-1f52e9446819/apps/6789584323/testflight/ios/1b04a6d7-cca7-4563-ad6d-e3ea2825dcd8) için işlemeyi tamamladı. TestFlight beta incelemesinin başlangıç durumu `WAITING_FOR_REVIEW` idi. App Store incelemesi veya otomatik yayın başlatılmadı.
+
+[Apple durum kontrolü ve Türkçe not doğrulaması](https://codemagic.io/app/6a5221a644ecae83eeea61ec/build/6b33520addf4d4e19cd333ba) sırasında build `VALID`, iç testler `IN_BETA_TESTING` ve dış testler `WAITING_FOR_BETA_REVIEW` durumundaydı. Aşağıdaki Türkçe not Apple'dan geri okunarak [release_notes_tr.txt](release_notes_tr.txt) ile eşleştirildi.
+
+Apple'ın 90725 numaralı uyarısı yüklemeyi engellemedi. Bu derleme iOS 26.2 SDK ile oluşturuldu. Apple, Nisan 2027'den itibaren yüklemelerde en az iOS 27 SDK ve Xcode 27 kullanılmasını istiyor.
+
+### Türkçe TestFlight notu
+
+2027 yeni yıl görünümünü iPhone ve iPad’de deneyin. Ana sayfada ve kitap detayında karın otomatik başladığını, kaydırırken kar düğmesinin yerinde kaldığını kontrol edin.
+
+Katalogda kategori seçimini, Premium ve VIP ekranlarının açılışını, fatura formunu ve abonelik yönetimini kontrol edin.
+
+Gerçek kartla ödeme denenmedi. TestFlight’ta iyzico üzerinden gerçek ücret alınabilir. Gerçek kart kullanmayın.
+
+### Test coverage
 
 Review the 2027 appearance on iPhone and iPad, including the book detail toolbar, category picker, grouped navigation and Premium comparison. Signed-in users can open subscription management from Profile or Premium. When available, card checkout through iyzico offers recurring monthly, quarterly, six-month and annual plans and one-time lifetime or VIP purchases. Card details and card updates use the payment provider's form. StoreKit purchases and restoration remain available. The website checkout can process real payments even in TestFlight. Use test accounts and a verified sandbox for any transactional checks.
 

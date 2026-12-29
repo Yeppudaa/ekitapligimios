@@ -16,11 +16,13 @@ struct AudioRouteDestination: View {
                 case .audiobooks:
                     AudioBooksView(repository: repository, controller: controller, account: container.audioAccount,
                         initialFilters: initialFilters ?? .init(),
-                        onBook: openBook, onLibrary: { openLibrary(.saved) }, onLogin: login, onPremium: premium)
+                        onBook: openBook, onLibrary: { openLibrary(.saved) }, onLogin: login, onPremium: premium,
+                        onPlayer: { childRoute = .audioPlayer })
                 case .audiobook(let id):
                     AudioBookDetailView(bookID: id, repository: repository, controller: controller, account: container.audioAccount,
                         onBook: openBook, onLogin: login, onPremium: premium,
-                        onPlayer: { childRoute = .audioPlayer }, onFilterCatalog: openFilteredCatalog)
+                        onPlayer: { childRoute = .audioPlayer }, onFilterCatalog: openFilteredCatalog,
+                        onLibrary: { openLibrary(.saved) })
                         .id(id)
                 case .audioLibrary(let tab):
                     AudioLibraryView(repository: repository, controller: controller, account: container.audioAccount,

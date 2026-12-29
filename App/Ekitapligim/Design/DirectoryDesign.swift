@@ -88,8 +88,23 @@ struct DirectoryScenicHeader: View {
 }
 
 struct DirectoryEntryCard: View {
+    @Environment(\.winter) private var winter
     let kind: DirectoryKind
     let item: DirectoryItemDTO
+    var compact = false
+    private var initials: String {
+        let words = item.name.split(separator: " ")
+        let first = words.first.map { String($0.prefix(1)) } ?? ""
+        let last = words.count > 1 ? words.last.map { String($0.prefix(1)) } ?? "" : ""
+        return (first + last).uppercased(with: Locale(identifier: "tr_TR"))
+    }
+    private var badge: some View {
+        let colors = [Color(hex: 0x8E536C), Color(hex: 0x755539), Color(hex: 0x28655E),
+                      Color(hex: 0x765681), Color(hex: 0x98604A)]
+        return Text(initials).font(Winter.title(compact ? 15 : 20).bold()).foregroundStyle(Winter.cream)
+            .frame(width: compact ? 38 : 54, height: compact ? 38 : 54)
+            .background(colors[Winter.artIndex(item.id, count: colors.count)], in: Circle()).accessibilityHidden(true)
+    }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -97,6 +112,7 @@ struct DirectoryEntryCard: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
         layout {
+            if winter { badge } else {
             ZStack(alignment: .bottomTrailing) {
                 RoundedRectangle(cornerRadius: 16)
                     .fill(LinearGradient(colors: [DirectoryStyle.accent(kind).opacity(0.13), DirectoryStyle.cream], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -107,9 +123,10 @@ struct DirectoryEntryCard: View {
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(DirectoryStyle.accent(kind))
                     .padding(5).background(.white, in: Circle()).padding(4)
             }.frame(width: 62, height: 68).accessibilityHidden(true)
+            }
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(item.name).font(.system(.title3, design: .serif).weight(.semibold))
+                    Text(item.name).font(winter ? Winter.title(17).bold() : .system(.title3, design: .serif).weight(.semibold))
                         .foregroundStyle(DirectoryStyle.ink).fixedSize(horizontal: false, vertical: true)
                     Label(L10n.directoryBookCount(item.bookCount), systemImage: "book.closed")
                         .font(.caption).foregroundStyle(DirectoryStyle.accent(kind))
@@ -119,9 +136,9 @@ struct DirectoryEntryCard: View {
                     .foregroundStyle(DirectoryStyle.accent(kind)).accessibilityHidden(true)
             }
         }
-        .padding(15).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 21))
-        .overlay { RoundedRectangle(cornerRadius: 21).strokeBorder(DirectoryStyle.border) }
+        .padding(.horizontal, 14).padding(.vertical, compact ? 8 : 16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(winter ? Color(hex: 0xFFFEFA) : .white, in: RoundedRectangle(cornerRadius: winter ? 16 : 21))
+        .overlay { RoundedRectangle(cornerRadius: winter ? 16 : 21).strokeBorder(winter ? Color(hex: 0xEADAC2) : DirectoryStyle.border) }
         .accessibilityElement(children: .combine)
     }
 }

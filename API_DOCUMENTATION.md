@@ -1,5 +1,19 @@
 # iOS API Documentation
 
+## Reader account and profile changes after build 57
+
+The local iOS client calls two existing HTTPS website endpoints with the signed-in mobile bearer. The production account repository uses an ephemeral session without cookies and rejects redirects. The account ID must match the active session before and after each request. The server remains responsible for permissions.
+
+| Request | Purpose |
+| --- | --- |
+| POST `/iyzico/mobil-abonelik` with `operation=account_menu` | Read the set of optional card IDs. This action does not initiate payment. |
+| POST `/mobil-hesap/index.php` | Submit form fields `owner` and `request`. The JSON request specifies section, action and page. The response contains owner, section, page, values, items and more. |
+| DELETE `me/avatar` or `me/banner` relative to the API base | Remove the current user's profile image after confirmation. These authenticated requests have no body. |
+
+The account service supports reads of security, privacy, preferences, newsletter, signature, connected, applications, bookmarks, reactions, following, ignored and audio_comments. The existing audio comments screen keeps its own API. Editable pages send changed fields with their original values for conflict detection. Removals require a removable row and explicit confirmation. A stale edit keeps its local draft until the user chooses to reload. An unauthorized request may refresh the session once. Owner, page or section mismatches prevent display.
+
+The local XenForo fixture produced 12 decodable section responses. Production signed-in writes and password changes were not exercised. See [the local verification record](IOS_INTERACTION_AUDIT.md).
+
 ## Reading-room presentation (2026-11-15)
 
 The existing `GET book-requests` response can include `request_quota`: `is_premium`, `limit`, `used`, `remaining`, `can_request`, `resets_at` (Unix seconds), and `timezone` (IANA identifier). iOS displays the server's allowance and renewal date without updating membership or enforcing a local monthly counter. Absent quota preserves the legacy request form. This route already delegates to MobileApi; no server code or endpoint was changed in this design pass.
