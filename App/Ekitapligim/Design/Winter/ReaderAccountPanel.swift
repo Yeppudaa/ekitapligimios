@@ -75,7 +75,7 @@ struct ReaderAccountPanel: View {
                 }
             }
             .navigationDestination(item: $setting) { key in
-                ReaderSettingsView(service: service, owner: profile.id, setting: key, navigate: navigate)
+                ReaderAccountSettingsView(service: service, owner: profile.id, setting: key, navigate: navigate)
             }
             .task(id: profile.id) {
                 loading = true

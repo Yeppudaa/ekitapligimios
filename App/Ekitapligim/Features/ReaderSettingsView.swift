@@ -1,7 +1,7 @@
 import SwiftUI
 import EkitapligimCore
 
-struct ReaderSettingsView: View {
+struct ReaderAccountSettingsView: View {
     @EnvironmentObject private var container: AppContainer
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: ReaderAccountModel
