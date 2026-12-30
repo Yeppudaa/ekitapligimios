@@ -246,19 +246,21 @@ struct CatalogView: View {
                     .onSubmit { submitSearch(query) }
                 // Keep the editor and its clear target at fixed widths throughout editing.
                 // In particular, clearing must not resize the active iPad text field.
-                Button {
-                    query = ""
-                    submittedQuery = nil
-                    if !winterSearchFocused { winterSearchFocused = true }
-                } label: {
-                    Image(systemName: "xmark").font(.system(size: 17, weight: .medium))
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                ZStack {
+                    if !query.isEmpty {
+                        Button {
+                            query = ""
+                            submittedQuery = nil
+                            if !winterSearchFocused { winterSearchFocused = true }
+                        } label: {
+                            Image(systemName: "xmark").font(.system(size: 17, weight: .medium))
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(WinterL10n.text("cat.clearSearch"))
+                        .accessibilityIdentifier("catalog.clear")
+                    }
                 }
-                .accessibilityLabel(WinterL10n.text("cat.clearSearch"))
-                .accessibilityIdentifier("catalog.clear")
-                .opacity(query.isEmpty ? 0 : 1)
-                .allowsHitTesting(!query.isEmpty)
-                .accessibilityHidden(query.isEmpty)
+                .frame(width: 44, height: 44)
                 Button {
                     if tooShort || searchTerm == nil { winterSearchFocused = true }
                     else { submitSearch(query) }

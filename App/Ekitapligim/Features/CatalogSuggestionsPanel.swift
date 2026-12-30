@@ -11,6 +11,8 @@ struct CatalogSuggestionsPanel: View {
     let openDirectory: (DirectoryItemDTO) -> Void
 
     @Environment(\.dynamicTypeSize) private var type
+    @State private var narrow = false
+    private var compactRows: Bool { narrow && includesBooks && !type.isAccessibilitySize }
     private let teal = Color(hex: 0x006658)
     private let secondary = Color(hex: 0x586877)
     private var effective: String { matches.corrected ?? term }
@@ -22,8 +24,8 @@ struct CatalogSuggestionsPanel: View {
                     (Text(WinterL10n.text("cat.correction") + " ").font(Winter.sans(13))
                      + Text(correction).font(Winter.sans(13, bold: true)).underline().foregroundColor(teal))
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 10).padding(.vertical, 7)
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 10).padding(.vertical, compactRows ? 4 : 7)
+                        .frame(maxWidth: .infinity, minHeight: compactRows ? 44 : 48, alignment: .leading)
                         .background(Color(hex: 0xFBF5E7), in: RoundedRectangle(cornerRadius: 10))
                 }
                 .accessibilityIdentifier("catalog.correction")
@@ -51,15 +53,17 @@ struct CatalogSuggestionsPanel: View {
                         Image(systemName: "arrow.right")
                     }
                     .font(.system(size: 14, weight: .semibold)).foregroundStyle(teal)
-                    .padding(.horizontal, 8).padding(.vertical, 6)
-                    .frame(minHeight: 48).contentShape(Rectangle())
+                    .padding(.horizontal, 8).padding(.vertical, compactRows ? 4 : 6)
+                    .frame(minHeight: compactRows ? 44 : 48).contentShape(Rectangle())
                 }.accessibilityIdentifier("catalog.showResults")
             }
         }
         .multilineTextAlignment(.leading)
         .foregroundStyle(Winter.ink)
         .buttonStyle(.plain)
-        .padding(9)
+        .padding(.horizontal, 9).padding(.vertical, compactRows ? 5 : 9)
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 330 } action: { narrow = $0 }
         .background(.white, in: RoundedRectangle(cornerRadius: 15))
         .environment(\.colorScheme, .light)
     }
@@ -74,7 +78,8 @@ struct CatalogSuggestionsPanel: View {
         Button { openBook(book.id) } label: {
             HStack(spacing: 12) {
                 EKitapligimRemoteCover(urlString: book.coverUrl, title: book.title, author: book.author)
-                    .frame(width: 37, height: 56).clipShape(RoundedRectangle(cornerRadius: 4))
+                    .frame(width: compactRows ? 28 : 37, height: compactRows ? 42 : 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     highlighted(book.title).font(Winter.sans(14, bold: true))
@@ -85,7 +90,7 @@ struct CatalogSuggestionsPanel: View {
                     }
                 }
             }
-            .padding(.horizontal, 7).padding(.vertical, 6)
+            .padding(.horizontal, 7).padding(.vertical, compactRows ? 3 : 6)
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
         .accessibilityHint(Text([book.publisher, book.publishYear, book.isbn].filter { !$0.isEmpty }.joined(separator: ", ")))
