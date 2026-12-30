@@ -1,5 +1,13 @@
 # App Store Metadata Draft
 
+## TestFlight 1.1.8 (59) adayı
+
+Ana sayfadaki arama alanına dokunduğunuzda klavyenin açıldığını kontrol edin. “gizli anlarin yolcusuu” yazıp düzeltme önerisini ve Ayşe Kulin’in kitabının iki baskısını deneyin. Ardından bir yazar ve yayınevi arayın. Aramayı temizleyince önceki önerilerin kaybolduğunu kontrol edin.
+
+Kitap İstekleri’nde tüm isteklerin sayısını bekleyen, rafa eklenen ve uygun bulunmayan isteklerin toplamıyla karşılaştırın.
+
+Bu paket yalnızca TestFlight içindir. [30 Aralık tarihli Apple sürüm sorgusu](https://codemagic.io/app/6a90147f8e10fa41794a8aef/build/6b3504a367357fbc819e38f9) 1.1.7 (58) için `READY_FOR_SALE` döndürdü. İmzalama sırasında build numarası yeniden kontrol edilir.
+
 ## TestFlight 1.1.7 (58)
 
 İç test erişimi doğrulandı. Apple’daki test notları [release_notes_tr.txt](release_notes_tr.txt) dosyasındadır. [App Store incelemesine](https://appstoreconnect.apple.com/apps/6789584323/distribution/reviewsubmissions) 1.1.7 (58) gönderildi. Apple gönderimi Waiting for Review durumuyla doğruladı. Onaydan sonra tüm kullanıcılara otomatik yayın seçildi.
