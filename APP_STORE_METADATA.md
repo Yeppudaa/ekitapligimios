@@ -1,6 +1,10 @@
 # App Store Metadata Draft
 
-## 57 sonrasındaki yerel çalışma için test taslağı
+## TestFlight 1.1.7 (58)
+
+İç test erişimi doğrulandı. Apple’daki test notları [release_notes_tr.txt](release_notes_tr.txt) dosyasındadır. [App Store incelemesine](https://appstoreconnect.apple.com/apps/6789584323/distribution/reviewsubmissions) 1.1.7 (58) gönderildi. Apple gönderimi Waiting for Review durumuyla doğruladı. Onaydan sonra tüm kullanıcılara otomatik yayın seçildi.
+
+## Ek test taslağı
 
 Profilim üzerinden Hesabımı yönet kartlarını, aramayı ve gizlilik ayarlarını kontrol edin. Okur Sohbeti’nde yönetici, Premium ve VIP hesaplarının fotoğraflarını, Kitap Gündemi’nde dört paylaşım türünü ve yan menüde Üyeler ile Kitap İstekleri bağlantılarını deneyin. Fatura formunu kapatıp yeniden açın. Gerçek kart kullanmayın.
 

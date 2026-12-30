@@ -1,6 +1,8 @@
 # iOS etkileşim ve sunucu kontrolü
 
-Bu kayıt, TestFlight 1.1.7 (57) sonrasında yerel çalışma dizininde yapılan değişiklikleri kapsar. Sürüm numarası değiştirilmedi. Yeni paket yüklenmedi.
+Bu kayıt, TestFlight 1.1.7 (57) sonrasında yerel çalışma dizininde yapılan değişiklikleri kapsar. Apple, [1.1.7 (58)](https://appstoreconnect.apple.com/teams/5349caa7-6ba1-477f-ba50-1f52e9446819/apps/6789584323/testflight/ios/b03b1150-2a8f-4b11-82dd-70ebd5b6faeb) paketini işledi. Ekitapligim Internal Testers grubundaki iki testçinin erişimi doğrulandı.
+
+[Codemagic #11](https://codemagic.io/app/6a90147f8e10fa41794a8aef/build/6b33ac2141d073c39bbac5cd) üzerinde 7b54840 için Premium 36/36, iPhone 15/15 ve iPad 15/15 geçti. [İmzalama ve yükleme](https://codemagic.io/app/6a90147f8e10fa41794a8aef/build/6b33b56841d073c39bbacb5f) sırasında 4c200a7 ile test edilen kaynakların eşleşmesi doğrulandı. Apple, 57 inceleme beklediği için 58’in dış beta başvurusunu HTTP 422 ile reddetti.
 
 ## Çalıştırılan kontroller
 

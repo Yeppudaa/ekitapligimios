@@ -1,4 +1,15 @@
-# Catalog search correction — 2026-10-22
+# Catalog search validation
+
+## Shared mobile index and winter suggestions
+
+The iOS catalog now uses the [mobile index contract](API_DOCUMENTATION.md) shared with Android. Typing shows up to four editions and three directory matches. The winter search panel highlights the original title and author text using the corrected query. The agenda picker uses the same index.
+
+- All 644 permanent Core tests passed on Windows. A separate temporary decoding check exercised 14 production and 14 local responses with the Swift DTO.
+- The live typo query `gizli anlarin yolcusuu` returned both editions (2208 and 59719). Both cover requests returned HTTP 200 with JPEG content. The local catalog contained only 2208.
+- Searches for 12 sampled titles on each server returned all 24 expected IDs on the first page. The sampled first and second pages for `is bankasi` had no duplicate IDs. Sampled length and category filters matched every returned record.
+- The app and UI test sources passed Swift parsing. The added winter UI tests cover the correction, both editions, home keyboard focus, the catalog action, clearing, and switching between author and publisher suggestions. They require a simulator run on macOS. No new Apple build was submitted for these changes.
+
+## Catalog search correction — 2026-10-22
 
 The native catalog search field remains visible. The home shortcut opens the
 existing Books tab and activates search for typing. Clearing the query reloads

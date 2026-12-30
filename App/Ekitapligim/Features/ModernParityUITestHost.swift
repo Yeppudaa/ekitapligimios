@@ -244,6 +244,12 @@ private final class ModernParityProtocol: URLProtocol, @unchecked Sendable {
             deliver(url: url, status: media.status, headers: ["Content-Type": media.mime, "Cache-Control": "no-store"], data: media.data)
             return
         }
+        if url.path.hasPrefix("/_offline_search_cover/"),
+           let file = Bundle.main.url(forResource: url.deletingPathExtension().lastPathComponent, withExtension: "jpg"),
+           let data = try? Data(contentsOf: file) {
+            deliver(url: url, status: 200, headers: ["Content-Type": "image/jpeg"], data: data)
+            return
+        }
         if let cover = ModernParityHomeCoverFixture.response(for: url) {
             let work = DispatchWorkItem { [weak self] in
                 self?.deliver(url: url, status: cover.status,
@@ -401,6 +407,38 @@ private enum ModernParityPayload {
         let path = url.path
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let search = query.first { $0.name == "q" }?.value ?? ""
+        if path == "/mobil-arama" || path == "/mobil-arama/" {
+            var editions: [[String: Any]] = []
+            if search.lowercased().hasPrefix("gizli anlarin") {
+                for (index, id) in ["2208", "59719"].enumerated() {
+                    var edition = book(index + 1)
+                    edition["id"] = id
+                    if Bundle.main.url(forResource: "review-cover-\(id)", withExtension: "jpg") != nil {
+                        edition["cover_url"] = "https://ekitapligim.com/_offline_search_cover/review-cover-\(id).jpg"
+                    }
+                    edition["title"] = "Gizli Anların Yolcusu"
+                    edition["author"] = "Ayşe Kulin"
+                    edition["publisher"] = "Everest Yayınları"
+                    editions.append(edition)
+                }
+            }
+            var response: [String: Any] = [
+                "version": 1, "books": editions, "authors": [], "publishers": [],
+                "pagination": ["page": 1, "per_page": 30, "pages": 1, "total": editions.count]
+            ]
+            if search.hasSuffix("yolcsu") || search.hasSuffix("yolcusuu") {
+                response["corrected"] = "gizli anlarin yolcusu"
+            }
+            if search.lowercased() == "yarros rebecca" {
+                response["authors"] = [["name": "Rebecca Yarros", "count": 16,
+                                        "url": "/mobil-arama/book-authors/rebecca-yarros/"]]
+            }
+            if search.lowercased() == "is bankasi" {
+                response["publishers"] = [["name": "Türkiye İş Bankası Kültür Yayınları", "count": 829,
+                                           "url": "/mobil-arama/book-publishers/turkiye-is-bankasi-kultur-yayinlari/"]]
+            }
+            return response
+        }
         if path.hasSuffix("/legal/terms") {
             return ["version": "offline-fixture", "eula_url": "https://ekitapligim.com/eula",
                     "terms_url": "https://ekitapligim.com/yardim/kurallar/", "privacy_url": "https://ekitapligim.com/yardim/gizlilik-politikasi/",
@@ -463,7 +501,9 @@ private enum ModernParityPayload {
                     "limit": premium ? 5 : 0, "used": premium ? 5 : 0, "remaining": 0,
                     "can_request": false, "resets_at": 1796072400, "timezone": "Europe/Istanbul"]]
             }
-            return ["items": requests]
+            // The first six letters are only a sample of the site-wide board.
+            return ["items": requests, "stats": ["total": 624, "pending": 271, "acquired": 346,
+                                                   "rejected": 7, "support": 1174]]
         }
         if path.hasSuffix("/chat/rooms") { return ["items": [room], "capabilities": ["authenticated": true, "can_use": true]] }
         if path.contains("/chat/rooms/") {

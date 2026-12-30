@@ -17,7 +17,7 @@ Aşağıdaki değişiklikler TestFlight’taki 57 numaralı derlemeden sonra yer
 | Ekran | Android referansı | iOS’ta yapılan düzenleme |
 | --- | --- | --- |
 | Ana sayfa | WinterCards, WinterScene | Sıradaki kitabın kapağı için sabit en boy oranı ve ayraç hizası |
-| Kitaplar | WinterCatalog, WinterPicker | Tür seçimi, arama, sayfa sayısı filtresi, dört sıralama seçeneği, liste ve ızgara, rozetler, hızlı bakış |
+| Kitaplar | WinterCatalog, WinterPicker, CatalogSuggestionsPanel | Odakta daralan lacivert panel, kapaklı öneriler, sarı kelime vurgusu, yazım düzeltmesi, yazar ve yayınevi arşivleri. [Katalog araması](API_DOCUMENTATION.md) tür ve sayfa sayısı filtrelerini sıralamadan ve sayfalamadan önce uygular. Liste, ızgara, rozetler ve hızlı bakış korunur. |
 | Yazarlar ve yayınevleri | WinterDirectory | 14 yazar ve 14 yayınevi seçkisi, karıştırma, arama, harf seçimi, sonuçlar ve detay başlığı |
 | Kitaplık ve Topluluk menüleri | WinterPages, WinterWheel | Menü kartları, çark için ayrı arka plan ve ön plan görselleri |
 | Hediye Çarkı | WinterWheel | Telefon ve tablet sahneleri, dilimler, ışıklar, cüzdan ve kazananlar |
@@ -74,7 +74,7 @@ Temiz Development ve Production derlemeleri tamamlandı. Native grupta altı ses
 
 ### Derleme 57 sonrasında
 
-TestFlight’a yüklenmiş 57 numaralı derleme, Android 1.2.88’deki Hesabımı yönet merkezini içermez. Merkezin iOS uyarlaması bu derlemeden sonra yerel çalışma dizinine eklendi. Mevcut TestFlight paketi değişmedi.
+TestFlight’a yüklenmiş 57 numaralı derleme, Android 1.2.88’deki Hesabımı yönet merkezini içermez. Merkezin iOS uyarlaması bu derlemeden sonra yerel çalışma dizinine eklendi. Merkez [TestFlight 58](IOS_INTERACTION_AUDIT.md) ile iç teste açıldı.
 
 ## 1.1.6 (56) doğrulama kaydı
 

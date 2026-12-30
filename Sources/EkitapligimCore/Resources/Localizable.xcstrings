@@ -700,7 +700,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kitap, yazar veya ISBN"
+            "value": "Kitap, yazar, yayınevi veya ISBN"
           }
         }
       }

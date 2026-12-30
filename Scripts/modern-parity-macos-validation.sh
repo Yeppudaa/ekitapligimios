@@ -5,10 +5,14 @@ set -euo pipefail
 EVIDENCE="$PWD/build/modern-parity"
 mkdir -p "$EVIDENCE"
 result=0
+review_covers=()
 core_status=not-run
 review_group="${EKITAPLIGIM_REVIEW_GROUP:-all}"
 case "$review_group" in
   all|native-unit|iPhone-compact|iPhone-large|iPad) ;;
+  search-keyboard)
+    export EKITAPLIGIM_REVIEW_TEST_CASES='["EkitapligimUITests/CatalogSearchUITests","EkitapligimUITests/WinterAppearanceUITests/testWinterRequestBoard"]'
+    ;;
   *) printf 'Unknown review group: %s\n' "$review_group" >&2; exit 1 ;;
 esac
 
@@ -18,6 +22,9 @@ finish_evidence() {
   local command_status="$1" final_status="$1" packaging_status=0
   trap - EXIT
   set +e
+  if [ "$review_group" = search-keyboard ]; then
+    if [ "${#review_covers[@]}" -gt 0 ]; then rm -f -- "${review_covers[@]}"; fi
+  fi
   if [ "${keyboard_preference_changed:-0}" -eq 1 ]; then
     if [ -n "$previous_hardware_keyboard" ]; then
       defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool "$previous_hardware_keyboard"
@@ -46,6 +53,18 @@ git rev-parse HEAD > "$EVIDENCE/revision.txt"
 xcodebuild -version | tee "$EVIDENCE/xcode-version.txt"
 xcrun xcresulttool version > "$EVIDENCE/xcresulttool-version.txt"
 if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+# Fetch the two public JPEGs for this disposable screenshot build only. The UI tests
+# still use the intercepted catalog fixture and do not send any account traffic.
+if [ "$review_group" = search-keyboard ]; then
+  for cover in 2/2208 59/59719; do
+    file="App/Ekitapligim/review-cover-${cover#*/}.jpg"
+    test ! -e "$file"
+    review_covers+=("$file")
+    curl --fail --silent --show-error --max-time 20 --retry 2 --max-filesize 2000000 \
+      "https://ekitapligim.com/data/books/covers/$cover.jpg" -o "$file"
+    test "$(file -b --mime-type "$file")" = image/jpeg
+  done
+fi
 xcodegen generate
 if [ "$review_group" = all ] || [ "$review_group" = native-unit ]; then
   core_status=0
@@ -95,7 +114,9 @@ large = next((d for d in phones if 'Pro Max' in d['name'] and d['udid'] != small
 large = large or next(d for d in phones if d['udid'] != small['udid'])
 pad = next((d for d in pads if '13-inch' in d['name'] or '12.9' in d['name']), pads[0])
 selected = [('native-unit', small), ('iPhone-compact', small), ('iPhone-large', large), ('iPad', pad)]
-if sys.argv[2] != 'all':
+if sys.argv[2] == 'search-keyboard':
+    selected = [(label, device) for label, device in selected if label in ('iPhone-compact', 'iPad')]
+elif sys.argv[2] != 'all':
     selected = [(label, device) for label, device in selected if label == sys.argv[2]]
 (root / 'selected-simulators.json').write_text(json.dumps(selected, indent=2))
 (root / 'simulators.tsv').write_text('\n'.join(f"{label}\t{device['udid']}" for label, device in selected) + '\n')
@@ -172,6 +193,13 @@ PY
   fi
   printf '%s\n' "$evidence_status" > "$EVIDENCE/$label-evidence-status.txt"
   if [ "$evidence_status" -ne 0 ]; then result=1; fi
+  if [ "$review_group" = search-keyboard ]; then
+    xcrun simctl shutdown "$device" || true
+    if ! grep -q 'winter-catalog-suggestions' "$EVIDENCE/$label-screenshots/manifest.json"; then
+      printf 'Keyboard screenshot missing for %s\n' "$label" >&2
+      result=1
+    fi
+  fi
 done < "$EVIDENCE/simulators.tsv"
 
 printf '%s\n' "$result" > "$EVIDENCE/result-code.txt"

@@ -9,7 +9,9 @@ App Review risk: The embedded card checkout for digital membership can block App
 Guidelines 3.1.1 and 3.1.1(a). The owner chose to keep both buttons. Disclose both payment methods in
 the reviewer notes. [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#payments)
 
-## Local checkout changes after TestFlight build 57
+## TestFlight 1.1.7 (58) checkout changes
+
+[Build 58](IOS_INTERACTION_AUDIT.md) is available to internal testers. The Turkish TestFlight notes warn against using real cards. No real payment was attempted.
 
 The new account panel links to the existing subscription manager and Premium screen. Its separate `account_menu` operation requests optional card visibility only. [Local checks](IOS_INTERACTION_AUDIT.md) cover the public catalog and offline state transitions. A real card transaction was not attempted.
 

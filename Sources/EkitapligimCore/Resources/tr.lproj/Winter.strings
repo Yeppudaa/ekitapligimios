@@ -235,6 +235,12 @@
 "wheel.again" = "dene";
 "cat.discover" = "Kitapları";
 "cat.discoverEnd" = "keşfet";
+"cat.sort.relevance" = "En ilgili";
+"cat.showResults" = "“%@” için katalogda ara";
+"cat.minQuery" = "Aramak için en az iki karakter yaz.";
+"cat.clearSearch" = "Aramayı temizle";
+"cat.suggestionBooks" = "KİTAPLAR";
+"cat.correction" = "Bunu mu demek istediniz?";
 "cat.hint" = "Kitap, yazar, yayınevi veya ISBN ara…";
 "cat.categories" = "%ld kategori";
 "cat.random" = "Bana kitap seç";

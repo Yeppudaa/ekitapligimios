@@ -35,6 +35,12 @@ final class DirectoryFilterTests: XCTestCase {
         XCTAssertTrue(DirectoryFilter(query: "ışık").matches(try item("Işık Öğütçü")))
     }
 
+    func testPublisherAndAuthorVariantsMatchWithoutWeakeningInitials() throws {
+        XCTAssertTrue(DirectoryFilter(query: "bankasi is").matches(try item("Türkiye İş Bankası Kültür Yayınları")))
+        XCTAssertTrue(DirectoryFilter(query: "ogutcu isik").matches(try item("Işık Öğütçü")))
+        XCTAssertFalse(DirectoryFilter(query: "kulin ayse", letter: "K").matches(try item("Ayşe Kulin")))
+    }
+
     func testAllLettersIncludesForeignInitialsAndNumbers() throws {
         for name in ["William Shakespeare", "Q Kitap", "1984 Yayınları", "X Yayınevi"] {
             XCTAssertTrue(DirectoryFilter().matches(try item(name)))

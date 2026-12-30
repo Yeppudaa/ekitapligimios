@@ -3,6 +3,38 @@ import XCTest
 
 /// Fulfilled requests open the real shelved book, and counters come from site-wide totals.
 final class BookRequestLinkTests: XCTestCase {
+    func testBoardCountsUseSiteTotalsEvenWhenOnlyPendingItemsAreLoaded() throws {
+        let page = try decode(#"""
+        {"items":[{"id":"1","status":"PENDING","vote_count":2}],
+         "stats":{"total":624,"pending":271,"acquired":353,"rejected":0,"support":1174},
+         "pagination":{"page":1,"pages":7,"has_more":true}}
+        """#)
+        let counts = RequestBoardCounts(stats: page.stats, loadedItems: page.items)
+        XCTAssertEqual(counts.count(for: ""), 624)
+        XCTAssertEqual(counts.count(for: "PENDING"), 271)
+        XCTAssertEqual(counts.count(for: "ACQUIRED"), 353)
+        XCTAssertEqual(counts.count(for: "REJECTED"), 0)
+        XCTAssertEqual(counts.support, 1174)
+        XCTAssertEqual(counts, RequestBoardCounts(stats: page.stats, loadedItems: []))
+
+        let next = try decode(#"{"items":[{"id":"2","status":"ACQUIRED","vote_count":4}]}"#)
+        XCTAssertEqual(counts, RequestBoardCounts(stats: page.stats, loadedItems: page.items + next.items))
+    }
+
+    func testBoardCountsFallBackToLoadedItemsOnlyForLegacyResponses() throws {
+        let page = try decode(#"""
+        {"book_requests":[{"id":"1","status":"PENDING","vote_count":2},
+                          {"id":"2","status":"acquired","vote_count":3},
+                          {"id":"3","status":"REJECTED","vote_count":1}]}
+        """#)
+        let counts = RequestBoardCounts(stats: page.stats, loadedItems: page.items)
+        XCTAssertEqual(counts.total, 3)
+        XCTAssertEqual(counts.pending, 1)
+        XCTAssertEqual(counts.acquired, 1)
+        XCTAssertEqual(counts.rejected, 1)
+        XCTAssertEqual(counts.support, 6)
+    }
+
     func testFulfilledRequestCarriesTheShelvedBookAndCover() throws {
         let page = try decode(#"""
         {"book_requests":[

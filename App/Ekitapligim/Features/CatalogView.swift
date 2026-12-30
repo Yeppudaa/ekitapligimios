@@ -18,10 +18,25 @@ struct CatalogView: View {
     @State private var books: [BookDTO] = []
     @State private var categories: [ForumDTO] = BookCategoryCatalog.sorted(BookCategoryCatalog.defaults)
     @State private var query = ""
+    @State private var searchPage: CatalogSearchPageDTO?
+    @State private var submittedQuery: String?
+    @State private var failedRequest: CatalogQuery?
+
+    private var searchTerm: String? { requestIdentity.query }
+    private var requestIdentity: CatalogQuery {
+        CatalogQuery(text: query, filters: filters, selection: winter ? selection : CatalogSelection())
+    }
+    private var compactSearch: Bool { winter && (winterSearchFocused || searchTerm != nil) }
+    private var hasSearchBarHeader: Bool { winter && hostsAudioNavigation && winterSearchFocused }
+    private var typing: Bool {
+        guard searchTerm != nil, requestIdentity.usesIndex else { return false }
+        return winter ? winterSearchFocused : container.isCatalogSearchPresented && submittedQuery != searchTerm
+    }
+    private var tooShort: Bool { requestIdentity.tooShort }
     @State private var filters = CatalogFilters()
     @State private var selection = CatalogSelection()
     private var displayedBooks: [BookDTO] {
-        winter ? selection.books(books, query: query) : books
+        winter && !requestIdentity.usesIndex ? selection.serverResults(books) : books
     }
     @State private var currentPage = 1
     @State private var lastPage = 1
@@ -30,11 +45,12 @@ struct CatalogView: View {
     @State private var isRefreshing = false
     @State private var isLoadingMore = false
     @State private var loadGeneration = UUID()
-    @State private var loadedRequest: CatalogRequestIdentity?
+    @State private var loadedRequest: CatalogQuery?
     @State private var showingFilters = false
     @State private var preview: BookDTO?
     @State private var pendingBook: String?
     @State private var detailID: String?
+    @State private var directoryItem: DirectoryItemDTO?
     @State private var pickingCategory = false
     @State private var errorMessage: String?
     @State private var retryResetsResults = true
@@ -59,7 +75,7 @@ struct CatalogView: View {
     }
 
     private var formattedTotalBooks: String {
-        totalBooks > 0 ? EKitapligimFormat.count(totalBooks) : "—"
+        loadedRequest == requestIdentity ? EKitapligimFormat.count(totalBooks) : "—"
     }
 
     var body: some View {
@@ -78,20 +94,16 @@ struct CatalogView: View {
                     LazyVStack(spacing: 18) {
                         if winter {
                             winterIntro(proxy).id("catalog.intro")
-                            winterGenres
-                            winterHeader.id("catalog.tools")
+                            if !typing {
+                                winterGenres
+                                winterHeader.id("catalog.tools")
+                            }
                         } else {
-                            catalogHero
-                            categoryChips
+                            if searchTerm == nil { catalogHero }
+                            if typing { searchFeedback }
+                            else { categoryChips }
                         }
-                        if isLoading || isRefreshing {
-                            ProgressView()
-                                .tint(EKitapligimPalette.teal)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
-                        }
-                        catalogBookArea
-                        loadMoreButton
+                        if !typing { results }
                     }
                     .padding(.horizontal, winter ? 10 : 16)
                     .padding(.bottom, 28)
@@ -99,6 +111,7 @@ struct CatalogView: View {
 
                 }
                 .refreshable { await load(reset: true) }
+                .scrollDismissesKeyboard(typing ? .never : .automatic)
                 .accessibilityIdentifier("catalog.scroll")
                 .onChange(of: container.isCatalogSearchPresented, initial: true) { _, active in
                     if winter && active {
@@ -108,12 +121,17 @@ struct CatalogView: View {
                 }
                 .onChange(of: winterSearchFocused) { _, focused in
                     if winter { container.isCatalogSearchPresented = focused }
+                    if focused { proxy.scrollTo("catalog.intro", anchor: .top) }
                 }
                 }
             }
             .navigationTitle(L10n.catalogTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(.visible, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if hasSearchBarHeader { WinterHomeBar(onOpenMenu: onOpenMenu) }
+            }
+            .preference(key: AILauncherHiddenKey.self, value: typing || winterSearchFocused)
+            .toolbar(hasSearchBarHeader ? .hidden : .visible, for: .navigationBar)
             .toolbarBackground(winter ? Winter.navy : Color(red: 251 / 255, green: 254 / 255, blue: 254 / 255), for: .navigationBar)
             .toolbarBackground(winter ? .visible : .automatic, for: .navigationBar)
             .toolbarColorScheme(winter ? .dark : nil, for: .navigationBar)
@@ -148,20 +166,20 @@ struct CatalogView: View {
             .task {
                 async let editorRequest: Void = loadEditorSelection()
                 async let categoryRequest: Void = loadCategories()
-                await load(reset: true)
                 await categoryRequest
                 await editorRequest
             }
             .alert(HomeRefreshL10n.text("catalog.help"), isPresented: $showingReadingHelp) {
                 Button(L10n.commonClose, role: .cancel) { }
             } message: { Text(HomeRefreshL10n.text("catalog.helpBody")) }
-            .onSubmit(of: .search) { Task { await load(reset: true) } }
-            .onChange(of: query) { previous, current in
-                if !previous.isEmpty && current.isEmpty {
-                    Task { await load(reset: true) }
+            .onSubmit(of: .search) { if !winter { submitSearch(query) } }
+            .task(id: requestIdentity) { await updateResults() }
+            .navigationDestination(item: $detailID) { id in BookDetailDestination(bookIDString: id) }
+            .navigationDestination(isPresented: Binding(get: { directoryItem != nil }, set: { if !$0 { directoryItem = nil } })) {
+                if let directoryItem, let kind = DirectoryKind(rawValue: directoryItem.kind) {
+                    DirectoryBooksView(kind: kind, item: directoryItem)
                 }
             }
-            .navigationDestination(item: $detailID) { id in BookDetailDestination(bookIDString: id) }
             .fullScreenCover(item: $preview, onDismiss: {
                 detailID = pendingBook
                 pendingBook = nil
@@ -174,7 +192,6 @@ struct CatalogView: View {
                         WinterCategories(categories: categories, selected: Binding(get: { filters.categoryID }, set: { id in
                             filters.categoryID = id
                             pickingCategory = false
-                            Task { await load(reset: true) }
                         })).padding(14)
                     }
                     .navigationTitle(WinterL10n.text("cat.all"))
@@ -189,20 +206,16 @@ struct CatalogView: View {
                 if winter {
                     WinterCatalogFilters(categories: categories, query: query, category: filters.categoryID,
                                          length: selection.length) { text, category, length in
-                        let changed = query != text || category != filters.categoryID
-                        let clearing = !query.isEmpty && text.isEmpty
                         query = text
                         filters.categoryID = category
                         selection.length = length
                         showingFilters = false
-                        if changed && !clearing { Task { await load(reset: true) } }
                     }
                 } else {
-                CatalogFiltersView(filters: filters, categories: categories) { updated in
-                    filters = updated
-                    showingFilters = false
-                    Task { await load(reset: true) }
-                }
+                    CatalogFiltersView(filters: filters, categories: categories) { updated in
+                        filters = updated
+                        showingFilters = false
+                    }
                 }
             }
     }
@@ -212,31 +225,44 @@ struct CatalogView: View {
                      categories.isEmpty ? "" : WinterL10n.count("cat.categories", categories.count)]
             .filter { !$0.isEmpty }.joined(separator: "   ◆   ")
         return WinterScene(art: "ny_kutuphane_1080", kicker: count, title: WinterL10n.text("cat.discover"),
-                           accent: WinterL10n.text("cat.discoverEnd"), subtitle: "", aspect: 2.32) {
-            HStack(spacing: 6) {
+                           accent: WinterL10n.text("cat.discoverEnd"), subtitle: "", aspect: 2.32,
+                           compact: compactSearch) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
                 TextField(WinterL10n.text("cat.hint"), text: $query)
-                    .focused($winterSearchFocused).font(Winter.sans(13)).autocorrectionDisabled()
+                    .focused($winterSearchFocused).font(Winter.sans(14))
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .submitLabel(.search).accessibilityIdentifier("catalog.search")
-                    .onSubmit { withAnimation { proxy.scrollTo("catalog.tools", anchor: .top) } }
+                    .multilineTextAlignment(.leading)
+                    .onSubmit { submitSearch(query) }
                 if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle").frame(width: 34, height: 44) }
-                        .accessibilityLabel(L10n.commonClose)
+                    Button { query = ""; winterSearchFocused = true } label: {
+                        Image(systemName: "xmark").font(.system(size: 17, weight: .medium))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.accessibilityLabel(WinterL10n.text("cat.clearSearch"))
+                        .accessibilityIdentifier("catalog.clear")
                 }
                 Button {
-                    winterSearchFocused = false
-                    Task { await load(reset: true) }
-                    withAnimation { proxy.scrollTo("catalog.tools", anchor: .top) }
+                    if tooShort || searchTerm == nil { winterSearchFocused = true }
+                    else { submitSearch(query) }
+                    proxy.scrollTo("catalog.intro", anchor: .top)
                 } label: {
-                    Image(systemName: "magnifyingglass").frame(width: 40, height: 40)
-                        .background(Winter.gold, in: Circle())
-                }.accessibilityLabel(L10n.catalogSearchPrompt)
+                    Image(systemName: "arrow.right").font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 44, height: 44)
+                        .background(Winter.red, in: Circle())
+                }.accessibilityLabel(L10n.catalogSearchPrompt).accessibilityIdentifier("catalog.submit")
             }.foregroundStyle(Winter.ink).padding(.leading, 14).padding(.trailing, 4)
-                .frame(minHeight: 48).background(.white, in: Capsule())
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { winterLinks }.fixedSize()
-                VStack(spacing: 0) { winterLinks }
-            }.font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
-        }.padding(.top, 10).buttonStyle(.plain)
+                .frame(minHeight: 54).background(Color(hex: 0xFFF9ED), in: Capsule())
+                .overlay { Capsule().strokeBorder(Winter.gold) }.environment(\.colorScheme, .light)
+            if typing {
+                searchFeedback
+            } else if !compactSearch {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { winterLinks }.fixedSize()
+                    VStack(spacing: 0) { winterLinks }
+                }.font(Winter.sans(12, bold: true)).foregroundStyle(Winter.gold)
+            }
+        }.padding(.top, 11).buttonStyle(.plain)
     }
 
     @ViewBuilder private var winterLinks: some View {
@@ -246,6 +272,78 @@ struct CatalogView: View {
         }.frame(minHeight: 44)
         Button(WinterL10n.text("cat.advanced")) { showingFilters = true }.frame(minHeight: 44)
         Button(WinterL10n.text("cat.help")) { showingReadingHelp = true }.frame(minHeight: 44)
+    }
+
+    private func submitSearch(_ value: String) {
+        let term = loadedRequest == requestIdentity ? searchPage?.corrected ?? value : value
+        query = term
+        submittedQuery = CatalogSearchText.term(term)
+        winterSearchFocused = false
+    }
+
+    private func updateResults() async {
+        let target = requestIdentity
+        if submittedQuery != target.query { submittedQuery = nil }
+        guard !tooShort, loadedRequest != target else { return }
+        if target.query != nil {
+            do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
+        }
+        guard !Task.isCancelled, target == requestIdentity else { return }
+        await load(reset: true)
+    }
+
+    @ViewBuilder private var searchFeedback: some View {
+        if tooShort {
+            searchNotice(WinterL10n.text("cat.minQuery"))
+        } else if loadedRequest == requestIdentity, let searchPage {
+            if books.isEmpty && searchPage.authors.isEmpty && searchPage.publishers.isEmpty && searchPage.corrected == nil {
+                searchNotice(L10n.catalogEmptyTitle)
+            } else {
+                suggestions(searchPage, includesBooks: true)
+            }
+        } else if failedRequest == requestIdentity, errorMessage != nil {
+            Button { retryFailedLoad() } label: {
+                Label(L10n.commonRetry, systemImage: "arrow.clockwise")
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }.foregroundStyle(Winter.ink).background(.white, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityIdentifier("catalog.retry")
+        } else {
+            ProgressView().tint(Winter.pine).frame(maxWidth: .infinity, minHeight: 48)
+                .background(.white, in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+
+    private func searchNotice(_ message: String) -> some View {
+        Text(message).font(Winter.sans(14)).foregroundStyle(Winter.ink)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 48)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func suggestions(_ page: CatalogSearchPageDTO, includesBooks: Bool) -> some View {
+        CatalogSuggestionsPanel(matches: page, term: searchTerm ?? "", includesBooks: includesBooks,
+                                submit: submitSearch, openBook: { id in
+            winterSearchFocused = false
+            detailID = id
+        }, openDirectory: { item in
+            winterSearchFocused = false
+            directoryItem = item
+        })
+    }
+
+    @ViewBuilder private var results: some View {
+        if tooShort {
+            searchNotice(WinterL10n.text("cat.minQuery"))
+        } else if loadedRequest == requestIdentity || failedRequest == requestIdentity {
+            if let searchPage, loadedRequest == requestIdentity,
+               searchPage.corrected != nil || !searchPage.authors.isEmpty || !searchPage.publishers.isEmpty {
+                suggestions(searchPage, includesBooks: false)
+            }
+            if isRefreshing { ProgressView() }
+            catalogBookArea
+            loadMoreButton
+        } else {
+            ProgressView().tint(EKitapligimPalette.teal).frame(maxWidth: .infinity).padding(.vertical, 4)
+        }
     }
 
     private var winterGenres: some View {
@@ -261,7 +359,6 @@ struct CatalogView: View {
                     let selected = filters.categoryID == forum.id
                     Button {
                         filters.categoryID = forum.id
-                        Task { await load(reset: true) }
                     } label: {
                         Text(forum.title).font(Winter.title(14).bold()).foregroundStyle(selected ? Winter.cream : Winter.ink)
                             .padding(.leading, 12).padding(.trailing, selected ? 12 : 48).frame(minHeight: 46)
@@ -335,7 +432,7 @@ struct CatalogView: View {
     private var orderMenu: some View {
         Picker(L10n.catalogFilterOrder, selection: $selection.order) {
             ForEach(CatalogSelection.Order.allCases, id: \.rawValue) { value in
-                Text(WinterL10n.text("cat.sort." + value.rawValue)).tag(value)
+                Text(WinterL10n.text(requestIdentity.usesIndex && value == .latest ? "cat.sort.relevance" : "cat.sort." + value.rawValue)).tag(value)
             }
         }.pickerStyle(.menu).font(Winter.sans(12, bold: true)).tint(Winter.cream)
             .frame(maxWidth: .infinity, minHeight: 45).background(Color(hex: 0x112E49), in: RoundedRectangle(cornerRadius: 11))
@@ -563,7 +660,6 @@ struct CatalogView: View {
                     isSelected: filters.categoryID.isEmpty
                 ) {
                     filters.categoryID = ""
-                    Task { await load(reset: true) }
                 }
                 ForEach(categories) { forum in
                     CatalogCategoryChip(
@@ -573,7 +669,6 @@ struct CatalogView: View {
                     ) {
                         filters.categoryID = forum.id
                         traceCatalog("category-selected")
-                        Task { await load(reset: true) }
                     }
                     .accessibilityIdentifier("catalog.category.\(forum.id)")
                 }
@@ -602,7 +697,7 @@ struct CatalogView: View {
                 .accessibilityIdentifier("catalog.retry")
             }
             .frame(minHeight: 220)
-        } else if displayedBooks.isEmpty && !isLoading && !isRefreshing {
+        } else if displayedBooks.isEmpty && !isLoading && !isRefreshing && loadedRequest == requestIdentity {
             ContentUnavailableView(
                 L10n.catalogEmptyTitle,
                 systemImage: "magnifyingglass",
@@ -665,17 +760,11 @@ struct CatalogView: View {
     }
 
     private func load(reset: Bool) async {
-        guard reset || (!isLoadingMore && !isLoading && !isRefreshing) else { return }
+        guard !tooShort, reset || (!isLoadingMore && !isLoading && !isRefreshing && loadedRequest == requestIdentity) else { return }
         traceCatalog("load-start")
-        // Pagination belongs to the last successful query, not text still being edited.
-        let request: CatalogRequestIdentity
-        if reset {
-            request = CatalogRequestIdentity(query: query.nilIfBlank, filters: filters)
-        } else {
-            guard let loadedRequest else { return }
-            request = loadedRequest
-        }
+        let request = requestIdentity
         let generation = UUID()
+        failedRequest = nil
         loadGeneration = generation
         if reset {
             if loadedRequest != request {
@@ -684,6 +773,7 @@ struct CatalogView: View {
                 lastPage = 1
                 totalBooks = 0
                 loadedRequest = nil
+                searchPage = nil
             }
             isLoadingMore = false
             if books.isEmpty {
@@ -704,17 +794,11 @@ struct CatalogView: View {
         }
         do {
             let page = reset ? 1 : currentPage + 1
-            let result = try await container.books.books(
-                page: page,
-                query: request.query,
-                category: request.filters.categoryID.nilIfBlank,
-                author: request.filters.author.nilIfBlank,
-                publisher: request.filters.publisher.nilIfBlank,
-                isbn: request.filters.isbn.nilIfBlank,
-                order: request.filters.order,
-                premiumOnly: false
+            let (result, indexed) = try await container.catalogSearch.results(
+                for: request, page: page, firstPage: searchPage, catalog: container.books
             )
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+            guard request == requestIdentity, loadGeneration == generation, !Task.isCancelled else { return }
+            if reset { searchPage = indexed }
             books = reset ? result.books : books + result.books.filter { item in !books.contains(where: { $0.id == item.id }) }
             currentPage = result.currentPage
             lastPage = result.lastPage
@@ -722,7 +806,8 @@ struct CatalogView: View {
             loadedRequest = request
             traceCatalog("load-succeeded")
         } catch {
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+            guard request == requestIdentity, loadGeneration == generation, !Task.isCancelled else { return }
+            failedRequest = request
             retryResetsResults = reset
             errorMessage = L10n.catalogLoadFailed
             traceCatalog("load-failed")
@@ -821,23 +906,6 @@ private struct CatalogCategoryChip: View {
         .accessibilityLabel(countLabel.map { L10n.catalogCategoryChip(title, countLabel: $0) } ?? title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
-}
-
-private struct CatalogFilters: Equatable {
-    var categoryID = ""
-    var author = ""
-    var publisher = ""
-    var isbn = ""
-    var order = "latest"
-
-    var isActive: Bool {
-        !categoryID.isEmpty || !author.isEmpty || !publisher.isEmpty || !isbn.isEmpty || order != "latest"
-    }
-}
-
-private struct CatalogRequestIdentity: Equatable {
-    let query: String?
-    let filters: CatalogFilters
 }
 
 @MainActor
@@ -1133,13 +1201,6 @@ private enum CatalogDisplayMode: String {
     case grid
 
     var toggled: CatalogDisplayMode { self == .list ? .grid : .list }
-}
-
-private extension String {
-    var nilIfBlank: String? {
-        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
 }
 
 private struct CatalogClassicSearch: ViewModifier {

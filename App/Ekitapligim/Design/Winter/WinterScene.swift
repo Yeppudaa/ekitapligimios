@@ -9,6 +9,7 @@ struct WinterScene<Actions: View>: View {
     let subtitle: String
     var pictureFirst = false
     var aspect: CGFloat = 2.4
+    var compact = false
     var snow = true
     var base = Winter.night
     @ViewBuilder let actions: () -> Actions
@@ -20,11 +21,11 @@ struct WinterScene<Actions: View>: View {
 
     var body: some View {
         Group {
-            if snow { scene.modifier(WinterSnow(home: !pictureFirst, centeredControl: true)) }
+            if snow { scene.modifier(WinterSnow(home: !pictureFirst, externalRunning: compact ? false : nil, centeredControl: true)) }
             else { scene }
         }
         .background {
-            if wide {
+            if wide && !compact {
                 WinterArtwork(name: art, focus: 1)
                     .overlay(LinearGradient(stops: [.init(color: base, location: 0),
                         .init(color: base.opacity(0.97), location: 0.32), .init(color: .clear, location: 0.65)],
@@ -40,26 +41,29 @@ struct WinterScene<Actions: View>: View {
     private var scene: some View {
         let size = max(25, min(43, (width / scale * (wide ? 0.047 : 0.1)).rounded(.down)))
         return VStack(alignment: .leading, spacing: 0) {
-            if !wide && pictureFirst { picture }
+            if !compact && !wide && pictureFirst { picture }
             VStack(alignment: leading ? .leading : .center, spacing: 6) {
-                if !kicker.isEmpty {
-                    Text(kicker.uppercased()).font(Winter.sans(10, bold: true)).tracking(1.2).foregroundStyle(Winter.gold)
-                }
-                (Text(title).font(Winter.title(size)).foregroundColor(Winter.cream)
-                 + Text(accent.isEmpty ? "" : " " + accent).font(Winter.title(size, italic: true)).foregroundColor(Winter.gold))
-                    .accessibilityAddTraits(.isHeader)
-                if !subtitle.isEmpty {
-                    Text(subtitle).font(Winter.sans(13)).foregroundStyle(Color(hex: 0xE3EDF9)).lineSpacing(3)
+                if !compact {
+                    if !kicker.isEmpty {
+                        Text(kicker.uppercased()).font(Winter.sans(10, bold: true)).tracking(1.2).foregroundStyle(Winter.gold)
+                    }
+                    (Text(title).font(Winter.title(size)).foregroundColor(Winter.cream)
+                     + Text(accent.isEmpty ? "" : " " + accent).font(Winter.title(size, italic: true)).foregroundColor(Winter.gold))
+                        .accessibilityAddTraits(.isHeader)
+                    if !subtitle.isEmpty {
+                        Text(subtitle).font(Winter.sans(13)).foregroundStyle(Color(hex: 0xE3EDF9)).lineSpacing(3)
+                    }
                 }
                 actions()
             }
             .multilineTextAlignment(leading ? .leading : .center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, wide ? 26 : 16)
-            .padding(.top, pictureFirst && !wide ? 0 : 16).padding(.bottom, leading ? 18 : 2)
-            .frame(maxWidth: wide ? width * 0.53 : .infinity, minHeight: wide ? height : 0,
+            .padding(.top, compact ? 21 : (pictureFirst && !wide ? 0 : 16))
+            .padding(.bottom, compact ? 13 : (leading ? 18 : 2))
+            .frame(maxWidth: wide && !compact ? width * 0.53 : .infinity, minHeight: wide && !compact ? height : 0,
                    alignment: leading ? .leading : .center)
-            if !wide && !pictureFirst { picture }
+            if !compact && !wide && !pictureFirst { picture }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

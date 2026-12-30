@@ -628,7 +628,7 @@ public enum L10n {
     public static let catalogUnavailableTitle = localized("catalog.unavailableTitle", defaultValue: "Katalog açılamadı")
     public static let catalogEmptyTitle = localized("catalog.emptyTitle", defaultValue: "Kitap bulunamadı")
     public static let catalogEmptyDescription = localized("catalog.emptyDescription", defaultValue: "Aramanızı değiştirip tekrar deneyin.")
-    public static let catalogSearchPrompt = localized("catalog.searchPrompt", defaultValue: "Kitap, yazar veya ISBN")
+    public static let catalogSearchPrompt = localized("catalog.searchPrompt", defaultValue: "Kitap, yazar, yayınevi veya ISBN")
     public static let catalogLoadFailed = localized("catalog.loadFailed", defaultValue: "Kitaplar alınamadı. Bağlantınızı kontrol edip tekrar deneyin.")
     public static let catalogFiltersTitle = localized("catalog.filters.title", defaultValue: "Filtreler")
     public static let catalogFilterDetails = localized("catalog.filters.details", defaultValue: "Kitap Bilgileri")

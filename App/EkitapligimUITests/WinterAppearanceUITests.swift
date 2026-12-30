@@ -172,12 +172,18 @@ final class WinterAppearanceUITests: XCTestCase {
         let app = launch(screen: "requests")
         let scroll = app.scrollViews["requests.scroll"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 12))
+        let totals = scroll.staticTexts.matching(NSPredicate(format: "label CONTAINS '624' AND label CONTAINS '1174'"))
+        XCTAssertTrue(totals.firstMatch.waitForExistence(timeout: 5))
         capture(app, "winter-requests")
         let arrived = app.buttons["requests.filter.ACQUIRED"]
         for _ in 0..<5 where !arrived.isHittable { scroll.swipeUp() }
         XCTAssertTrue(arrived.isHittable)
+        for (key, number) in [("ALL", "624"), ("PENDING", "271"), ("ACQUIRED", "346"), ("REJECTED", "7")] {
+            XCTAssertEqual(app.buttons["requests.filter." + key].value as? String, number)
+        }
         arrived.tap()
         XCTAssertTrue(arrived.isSelected)
+        XCTAssertEqual(arrived.value as? String, "346")
         capture(app, "winter-request-cards")
     }
 

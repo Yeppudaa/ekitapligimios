@@ -1,6 +1,6 @@
 import Foundation
 
-/// Apply the same in-page criteria to all loaded pages. Server search and pagination are unchanged.
+/// Local browsing preferences. Indexed search applies these criteria before pagination.
 public struct CatalogSelection: Equatable, Sendable {
     public enum Order: String, CaseIterable, Sendable {
         case latest, title, rating, downloads
@@ -24,10 +24,15 @@ public struct CatalogSelection: Equatable, Sendable {
 
     public func books(_ input: [BookDTO], query: String) -> [BookDTO] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let results = input.filter { book in
-            length.accepts(book.pageCount) && (term.isEmpty || [book.title, book.author, book.publisher, book.isbn]
-                .contains { $0.localizedStandardContains(term) })
-        }
+        return serverResults(input.filter { book in
+            term.isEmpty || [book.title, book.author, book.publisher, book.isbn]
+                .contains { $0.localizedStandardContains(term) }
+        })
+    }
+
+    /// The server can match across fields, normalized spellings and thread titles.
+    public func serverResults(_ input: [BookDTO]) -> [BookDTO] {
+        let results = input.filter { length.accepts($0.pageCount) }
         switch order {
         case .latest: return results
         case .title: return results.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

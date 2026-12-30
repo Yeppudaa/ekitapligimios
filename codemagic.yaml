@@ -305,6 +305,7 @@ workflows:
           - iPhone-compact
           - iPhone-large
           - iPad
+          - search-keyboard
     environment:
       xcode: 26.3
       vars:

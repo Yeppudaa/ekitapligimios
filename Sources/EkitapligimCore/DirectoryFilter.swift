@@ -15,13 +15,21 @@ public struct DirectoryFilter: Hashable, Sendable {
     }
 
     public var isUnfiltered: Bool { query.isEmpty && letter == "#" }
-    public var remoteQuery: String? { !query.isEmpty ? query : (letter == "#" ? nil : letter) }
+    public var remoteQuery: String? {
+        // The directory API only accepts a literal substring. Match the remaining words locally.
+        guard !query.isEmpty else { return letter == "#" ? nil : letter }
+        let tokens: [Substring] = query.split(whereSeparator: \.isWhitespace)
+        return tokens.max(by: { $0.count < $1.count }).map { String($0) }
+    }
 
     public func matches(_ item: DirectoryItemDTO) -> Bool {
         let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let initial = name.first.map { String($0).uppercased(with: Self.locale) }
-        return (letter == "#" || initial == letter)
-            && (query.isEmpty || name.range(of: query, options: .caseInsensitive, locale: Self.locale) != nil)
+        guard letter == "#" || initial == letter else { return false }
+        if query.isEmpty { return true }
+        let folded = CatalogSearchText.fold(name)
+        let words = CatalogSearchText.fold(query).split { !$0.isLetter && !$0.isNumber }
+        return !words.isEmpty && words.allSatisfy { folded.contains(String($0)) }
     }
 
     public func sorted(_ items: [DirectoryItemDTO], ascending: Bool) -> [DirectoryItemDTO] {

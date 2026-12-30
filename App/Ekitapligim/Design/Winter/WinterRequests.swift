@@ -26,12 +26,13 @@ struct WinterRequests: View {
 
     var body: some View {
         let items = rows
+        let counts = RequestBoardCounts(stats: model.stats, loadedItems: items)
         let arrivals = items.filter { $0.fulfilledBookID != nil }
         let matches = order.entries(items, status: status, query: query)
         ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    intro(items)
+                    intro(counts)
                     if !arrivals.isEmpty {
                         WinterArrivals(items: arrivals) {
                             status = "ACQUIRED"
@@ -40,10 +41,10 @@ struct WinterRequests: View {
                         }
                     }
                     search.id("requests.board")
-                    filters(items)
+                    filters(counts)
                     heading
                     if let error = model.errorMessage { EKInlineError(message: error) }
-                    if matches.isEmpty {
+                    if matches.isEmpty && (!model.hasMore || (model.stats != nil && counts.count(for: status) == 0)) {
                         EKStateCard(title: L10n.bookRequestsEmptyTitle, message: CommunityRefreshL10n.count("requests.count", 0))
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 540 : 300), spacing: 14,
@@ -68,8 +69,8 @@ struct WinterRequests: View {
         }.buttonStyle(.plain).foregroundStyle(Winter.ink).background(Winter.paper)
     }
 
-    private func intro(_ items: [BookRequestDTO]) -> some View {
-        let count = String(format: WinterL10n.text("rq.count"), items.count, items.reduce(0) { $0 + $1.voteCount })
+    private func intro(_ counts: RequestBoardCounts) -> some View {
+        let count = String(format: WinterL10n.text("rq.count"), counts.total, counts.support)
         return WinterScene(art: "ny_posta_960", kicker: count, title: WinterL10n.text("rq.title"),
                            accent: WinterL10n.text("rq.end"), subtitle: WinterL10n.text("rq.sub"),
                            pictureFirst: true, aspect: 2.02, snow: false) {
@@ -106,24 +107,26 @@ struct WinterRequests: View {
             .overlay { Capsule().strokeBorder(Winter.edge) }
     }
 
-    private func filters(_ items: [BookRequestDTO]) -> some View {
+    private func filters(_ counts: RequestBoardCounts) -> some View {
         let colors: [Color] = [.clear, Color(hex: 0xE49325), Color(hex: 0x09956F), Color(hex: 0xB37882)]
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6),
                                         count: type.isAccessibilitySize ? 1 : 2), spacing: 6) {
             ForEach(Array(["", "PENDING", "ACQUIRED", "REJECTED"].enumerated()), id: \.offset) { index, value in
                 let active = status == value
-                let number = value.isEmpty ? items.count : items.filter { $0.status.uppercased() == value }.count
+                let number = counts.count(for: value)
+                let label = value.isEmpty ? L10n.commonAll : WinterL10n.text("rq." + value)
                 Button { status = value } label: {
                     HStack(spacing: 5) {
                         if index > 0 { Circle().fill(colors[index]).frame(width: 7, height: 7) }
-                        Text(value.isEmpty ? L10n.commonAll : WinterL10n.text("rq." + value))
-                            .foregroundStyle(active ? Color.white : Winter.ink)
-                        Text(String(number)).foregroundStyle(active ? Winter.gold : Winter.pine)
+                        Text(label).foregroundStyle(active ? Color.white : Winter.ink)
+                        Text(String(number)).fixedSize().foregroundStyle(active ? Winter.gold : Winter.pine)
                     }.font(Winter.sans(12, bold: true)).padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(active ? Winter.navy : Color.white, in: RoundedRectangle(cornerRadius: 16))
                         .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(active ? Winter.navy : Winter.edge) }
                 }.accessibilityAddTraits(active ? .isSelected : [])
+                    .accessibilityLabel(Text(label))
+                    .accessibilityValue(Text(String(number)))
                     .accessibilityIdentifier("requests.filter." + (value.isEmpty ? "ALL" : value))
             }
         }

@@ -1975,32 +1975,30 @@ private struct BookAgendaBookPicker: View {
 
     @State private var query = ""
     @State private var catalog: [BookDTO] = []
-    @State private var searchResults: [BookDTO]?
+    @State private var searchResults: [BookDTO] = []
+    @State private var completedTerm: String?
+    @State private var failedTerm: String?
+    @State private var retry = 0
     @State private var isLoading = false
 
+    private var term: String { CatalogSearchText.term(query) }
     private var filtered: [BookDTO] {
-        let turkish = Locale(identifier: "tr-TR")
-        let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(with: turkish)
-        let source: [BookDTO]
-        if normalized.isEmpty {
-            source = catalog
-        } else if let searchResults, !searchResults.isEmpty {
-            source = searchResults
-        } else {
-            source = catalog
-        }
-        let matches = source.filter { book in
-            guard !normalized.isEmpty else { return true }
-            return book.title.lowercased(with: turkish).contains(normalized)
-                || book.author.lowercased(with: turkish).contains(normalized)
-        }
-        return Array(matches.prefix(10))
+        if term.isEmpty { return Array(catalog.prefix(10)) }
+        return completedTerm == term ? searchResults : []
     }
 
     var body: some View {
         List {
-            if isLoading && catalog.isEmpty {
+            if term.isEmpty {
+                if isLoading { ProgressView().tint(EKitapligimPalette.teal) }
+            } else if term.count < 2 {
+                Text(WinterL10n.text("cat.minQuery"))
+            } else if failedTerm == term {
+                Button(L10n.commonRetry) { retry += 1 }
+            } else if completedTerm != term {
                 ProgressView().tint(EKitapligimPalette.teal)
+            } else if searchResults.isEmpty {
+                Text(L10n.catalogEmptyTitle)
             }
             ForEach(filtered) { book in
                 Button {
@@ -2036,7 +2034,7 @@ private struct BookAgendaBookPicker: View {
             }
         }
         .task { await loadCatalog() }
-        .task(id: query) { await searchRemoteIfNeeded(query) }
+        .task(id: "\(retry):\(term)") { await searchRemoteIfNeeded(term) }
     }
 
     private func loadCatalog() async {
@@ -2047,19 +2045,17 @@ private struct BookAgendaBookPicker: View {
     }
 
     private func searchRemoteIfNeeded(_ value: String) async {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            searchResults = nil
-            return
-        }
+        failedTerm = nil
+        guard value.count >= 2, completedTerm != value else { return }
         do {
-            try await Task.sleep(for: .milliseconds(250))
-            let books = try await container.books.books(page: 1, query: trimmed).books
-            guard !Task.isCancelled, query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
-            searchResults = books
+            try await Task.sleep(for: .milliseconds(280))
+            let result = try await container.catalogSearch.search(value)
+            guard !Task.isCancelled, term == value else { return }
+            searchResults = result.page.books
+            completedTerm = value
         } catch {
-            guard !Task.isCancelled, query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
-            searchResults = []
+            guard !Task.isCancelled, term == value else { return }
+            failedTerm = value
         }
     }
 }

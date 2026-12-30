@@ -32,6 +32,9 @@ final class WinterBoardTests: XCTestCase {
                      book("2", "A", pages: 201, isbn: "978123", rating: 5, downloads: 1),
                      book("3", "C", pages: 0)]
         var selection = CatalogSelection()
+        let editions = [book("2208", "Gizli Anların Yolcusu", pages: 240),
+                        book("59719", "Gizli Anların Yolcusu", pages: 265)]
+        XCTAssertEqual(selection.serverResults(editions), editions)
         XCTAssertEqual(selection.books(input, query: ""), input)
         selection.length = .short
         XCTAssertEqual(selection.books(input, query: "").map(\.id), ["1"])

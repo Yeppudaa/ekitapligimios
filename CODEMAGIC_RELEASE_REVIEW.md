@@ -16,6 +16,8 @@ Codemagic'te aynı commit için dört çalışma başlatın; `review_group` alan
 | iPhone-large | Büyük iPhone simülatöründe tüm UI testleri |
 | iPad | iPad simülatöründe tüm UI testleri |
 
+İsteğe bağlı `search-keyboard` grubu küçük iPhone ve iPad’de katalog araması ile Kitap İstekleri testlerini çalıştırır. Yalnızca bu grupta iki herkese açık kapak JPEG’i geçici olarak indirilir. Arama yanıtlarını yerel test verisi sağlar. Her iki cihazda yazılım klavyesi açıkken alınan `winter-catalog-suggestions` ekran görüntüsü sonuç paketinde aranır. Bu grup tam yayın matrisine ek bir kontroldür.
+
 Xcode 26.3 seçilir. Cihazlar kurulu simülatörlerden belirlenir. Gerekli cihaz veya sonuç paketi eksikse kontrol başarısız olur; testler atlanıp başarılı gösterilmez.
 
 Her çalışmada `modern-parity-evidence.zip`, ayrıntılı `.xcresult.zip` paketleri ve `packaging-status.json` saklanır. ZIP içindeki `revision.txt` dosyaları aynı commit'i göstermeli; `result-code.txt` sıfır olmalı. İlgili grup dışında `not-run` görülen alanlar diğer üç çalışmada doğrulanır. Ekran görüntüleri ayrıca gözden geçirilir.

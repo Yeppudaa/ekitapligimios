@@ -176,6 +176,10 @@ Auth: optional.
 Query: `page`, `per_page`, `q`, `category`, `author`, `publisher`, `isbn`, `order` (`latest`, `popular`, `rated`), and `premium_only` (`0` or `1`). If the installed BookThreads schema has no premium-book field, `premium_only=1` fails closed with an empty result instead of returning non-premium books.
 Response: paged books.
 
+The native catalog and the Book Agenda picker use the same public index as Android, `GET https://ekitapligim.com/mobil-arama/`. The request sends no bearer or cookies. It includes `q` (2–160 characters, whitespace collapsed, optional ISBN prefix and separators normalized), `page` (one-based), `per_page=30`, `order` (0 relevance, 1 title, 2 rating, 3 downloads), `length` (0 any, 1 for 1–200 pages, 2 for over 200 pages) and an optional positive `category` node ID. Empty queries and explicit author, publisher or ISBN field constraints continue to use `GET /books`.
+
+The version 1 response carries `books`, `pagination` (`page`, `pages`, `per_page`, `total`), optional `corrected`, `authors` and `publishers`. The catalog uses the first page for suggestions and results. It preserves server ordering, distinct edition IDs and spelling corrections for subsequent pages. A missing or incomplete page produces a retry state. Corrections and directory suggestions are available on the first page without category or length constraints. Only validated directory slugs are used for native archive navigation. Book details and reading access continue to use the existing API. No separate XenForo deployment is required for this search path.
+
 Native genre discovery uses the Android-compatible catalog taxonomy (IDs `6`–`30` and `32`–`38`) for `category` destinations. The Home showcase displays the first eight in Android order and does not require `GET /forums` to succeed. Optional live forum metadata enriches known entries; missing counts remain unknown. This client taxonomy does not grant access: `GET /books?category={id}` continues to enforce server visibility and XenForo permissions.
 
 The Home “Çok okunanlar” panel now shows up to four randomly selected novels. `HomeNovelRepository` requests `category=6&order=latest&page=1` to read pagination, then at most one randomly chosen page of the same category. It shuffles distinct valid books from that page; a short, empty or failed sampled page may use the first Roman page to fill the selection. It never falls back to an unfiltered catalog. The selection is stored until the Home data reloads. No new endpoint or unsupported `order=random` value is used.
@@ -277,7 +281,7 @@ Deployment: this contract requires IosApi 1.0.37 or later, including the updated
 
 ### GET `/book-requests`
 Auth: optional.
-Response: public request list with title, author, requester, status, and vote count.
+Response: public request list with title, author, requester, status, and vote count. The optional `stats` object supplies board-wide `total`, `pending`, `acquired`, `rejected` and `support` counts. Both themes use these totals independently of the loaded page and local filters. Older responses without `stats` use the loaded rows. The first page needs no query string. Subsequent pages use `?page=N` with `pagination.has_more` or the page count determining whether to continue.
 
 ### POST `/book-requests`
 Auth: login required.

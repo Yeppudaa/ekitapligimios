@@ -198,17 +198,12 @@ struct BookRequestsView: View {
     }
 
     private var requestStats: some View {
-        // Site-wide totals from the server; the loaded page is only a fallback for older servers.
-        let metrics: [(String, Int, String)] = model.stats.map { stats in [
+        let stats = RequestBoardCounts(stats: model.stats, loadedItems: model.items)
+        let metrics: [(String, Int, String)] = [
             ("requests.pending", stats.pending, "hourglass"),
             ("requests.acquired", stats.acquired, "checkmark"),
             ("requests.rejected", stats.rejected, "shield"),
             ("requests.support", stats.support, "heart")
-        ] } ?? [
-            ("requests.pending", model.items.filter { $0.allowsVote }.count, "hourglass"),
-            ("requests.acquired", model.items.filter { $0.isAcquired }.count, "checkmark"),
-            ("requests.rejected", model.items.filter { $0.status.uppercased() == "REJECTED" }.count, "shield"),
-            ("requests.support", model.items.reduce(0) { $0 + $1.voteCount }, "heart")
         ]
         return LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 130), spacing: 10)], spacing: 10) {
             ForEach(metrics.indices, id: \.self) { index in

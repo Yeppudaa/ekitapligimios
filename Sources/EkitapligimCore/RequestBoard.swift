@@ -1,5 +1,42 @@
 import Foundation
 
+/// Board totals stay independent of pagination, the search field and the selected status.
+public struct RequestBoardCounts: Equatable, Sendable {
+    public let total: Int
+    public let pending: Int
+    public let acquired: Int
+    public let rejected: Int
+    public let support: Int
+
+    public init(stats: BookRequestStatsDTO?, loadedItems: [BookRequestDTO]) {
+        if let stats {
+            total = stats.total
+            pending = stats.pending
+            acquired = stats.acquired
+            rejected = stats.rejected
+            support = stats.support
+            return
+        }
+
+        // Older servers only return the list. Count it before applying local filters.
+        total = loadedItems.count
+        pending = loadedItems.lazy.filter(\.allowsVote).count
+        acquired = loadedItems.lazy.filter(\.isAcquired).count
+        rejected = loadedItems.lazy.filter { $0.status.uppercased() == "REJECTED" }.count
+        support = loadedItems.reduce(0) { $0 + $1.voteCount }
+    }
+
+    public func count(for status: String) -> Int {
+        switch status {
+        case "": total
+        case "PENDING": pending
+        case "ACQUIRED": acquired
+        case "REJECTED": rejected
+        default: 0
+        }
+    }
+}
+
 public enum RequestBoardOrder: Int, CaseIterable, Sendable {
     case featured, newest, votes
 

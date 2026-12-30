@@ -14,6 +14,7 @@ final class CatalogSearchUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertTrue(search.isHittable, "Search must be visible when Books first opens")
         search.tap()
+        waitForSoftwareKeyboard(app)
         search.typeText("no-matching-book-20261022\n")
         XCTAssertTrue(app.staticTexts["Kitap bulunamadı"].waitForExistence(timeout: 8),
                       "Submitting search must send the query to the catalog API")
@@ -46,6 +47,7 @@ final class CatalogSearchUITests: XCTestCase {
         XCTAssertTrue(app.scrollViews["catalog.scroll"].exists)
         XCTAssertFalse(app.scrollViews["library.scroll"].exists)
         // Do not tap the field: the home shortcut must activate it itself.
+        waitForSoftwareKeyboard(app)
         search.typeText("no-matching-book-20261022\n")
         XCTAssertTrue(app.staticTexts["Kitap bulunamadı"].waitForExistence(timeout: 8))
     }
@@ -61,14 +63,84 @@ final class CatalogSearchUITests: XCTestCase {
         XCTAssertTrue(search.isHittable)
     }
 
-    private func launch(screen: String, largeText: Bool = false) -> XCUIApplication {
+    func testWinterSearchSuggestsBothEditionsBeforeSubmitAndCorrectsSpelling() {
+        let app = launch(screen: "catalog", winter: true)
+        let search = app.textFields["catalog.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        search.tap()
+        waitForSoftwareKeyboard(app)
+        search.typeText("gizli anlarin yolcusuu")
+        let correction = app.buttons["catalog.correction"]
+        XCTAssertTrue(correction.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["catalog.suggestion.2208"].exists)
+        XCTAssertTrue(app.buttons["catalog.suggestion.59719"].exists)
+        XCTAssertTrue(app.buttons["catalog.showResults"].exists)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(keyboard.frame.height, 100)
+        XCTAssertLessThanOrEqual(app.buttons["catalog.suggestion.59719"].frame.maxY, keyboard.frame.minY + 1)
+        let panel = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        panel.name = "winter-catalog-suggestions"
+        panel.lifetime = .keepAlways
+        add(panel)
+        correction.tap()
+        XCTAssertEqual(search.value as? String, "gizli anlarin yolcusu")
+        XCTAssertTrue(app.buttons["catalog.book.59719"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["catalog.book.2208"].exists)
+        XCTAssertFalse(app.staticTexts["Kitap bulunamadı"].exists)
+    }
+
+    func testWinterHomeSearchOpensReadyForTypingAndSubmitsCorrectedTerm() {
+        let app = launch(screen: "home", winter: true)
+        let shortcut = app.buttons["home.search"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 8))
+        shortcut.tap()
+        let search = app.textFields["catalog.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 6))
+        waitForSoftwareKeyboard(app)
+        search.typeText("gizli anlarin yolcusuu")
+        let results = app.buttons["catalog.showResults"]
+        XCTAssertTrue(results.waitForExistence(timeout: 6))
+        if !results.isHittable { app.scrollViews["catalog.scroll"].swipeUp() }
+        results.tap()
+        XCTAssertEqual(search.value as? String, "gizli anlarin yolcusu")
+        XCTAssertTrue(app.buttons["catalog.book.2208"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["catalog.correction"].exists)
+    }
+
+    func testWinterChangingQueryReplacesDirectoryAndClearsSuggestions() {
+        let app = launch(screen: "catalog", winter: true)
+        let search = app.textFields["catalog.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 6))
+        search.tap()
+        waitForSoftwareKeyboard(app)
+        search.typeText("yarros rebecca")
+        let author = app.buttons["catalog.author.rebecca-yarros"]
+        XCTAssertTrue(author.waitForExistence(timeout: 6))
+        app.buttons["catalog.clear"].tap()
+        search.typeText("is bankasi")
+        let publisher = app.buttons["catalog.publisher.turkiye-is-bankasi-kultur-yayinlari"]
+        XCTAssertTrue(publisher.waitForExistence(timeout: 6))
+        XCTAssertFalse(author.exists)
+        app.buttons["catalog.clear"].tap()
+        XCTAssertFalse(publisher.exists)
+        XCTAssertFalse(app.buttons["catalog.showResults"].exists)
+    }
+
+    private func waitForSoftwareKeyboard(_ app: XCUIApplication) {
+        let welcome = app.buttons.matching(NSPredicate(format: "label IN %@", ["Continue", "Devam", "Sürdür"])).firstMatch
+        if welcome.waitForExistence(timeout: 1.5), welcome.isHittable { welcome.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6))
+    }
+
+    private func launch(screen: String, largeText: Bool = false, winter: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-modern-parity-ui-fixture", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launchEnvironment["MODERN_PARITY_SCREEN"] = screen
         app.launchEnvironment["MODERN_PARITY_LARGE_TEXT"] = largeText ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_GUEST"] = "1"
         app.launchEnvironment["MODERN_PARITY_PLAY_AUDIO"] = "0"
-        app.launchEnvironment["MODERN_PARITY_WINTER"] = "0"
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = winter ? "1" : "0"
         app.launch()
         XCTAssertTrue(app.otherElements["modern-parity-ready"].waitForExistence(timeout: 12))
         return app

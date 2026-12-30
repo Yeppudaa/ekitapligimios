@@ -235,6 +235,12 @@
 "wheel.again" = "again";
 "cat.discover" = "Discover";
 "cat.discoverEnd" = "books";
+"cat.sort.relevance" = "Most relevant";
+"cat.showResults" = "Search the catalog for “%@”";
+"cat.minQuery" = "Enter at least two characters to search.";
+"cat.clearSearch" = "Clear search";
+"cat.suggestionBooks" = "BOOKS";
+"cat.correction" = "Did you mean?";
 "cat.hint" = "Search by title, author, publisher or ISBN…";
 "cat.categories" = "%ld categories";
 "cat.random" = "Pick a book";
