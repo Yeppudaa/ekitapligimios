@@ -26,8 +26,11 @@ struct CatalogView: View {
     private var requestIdentity: CatalogQuery {
         CatalogQuery(text: query, filters: filters, selection: winter ? selection : CatalogSelection())
     }
-    private var compactSearch: Bool { winter && (winterSearchFocused || searchTerm != nil) }
-    private var hasSearchBarHeader: Bool { winter && hostsAudioNavigation && winterSearchFocused }
+    private var homeSearchRequested: Bool {
+        winter && hostsAudioNavigation && container.isCatalogSearchPresented
+    }
+    private var compactSearch: Bool { winter && (homeSearchRequested || winterSearchFocused || searchTerm != nil) }
+    private var hasSearchBarHeader: Bool { winter && hostsAudioNavigation && (homeSearchRequested || winterSearchFocused) }
     private var typing: Bool {
         guard searchTerm != nil, requestIdentity.usesIndex else { return false }
         return winter ? winterSearchFocused : container.isCatalogSearchPresented && submittedQuery != searchTerm
@@ -113,14 +116,11 @@ struct CatalogView: View {
                 .refreshable { await load(reset: true) }
                 .scrollDismissesKeyboard(typing ? .never : .automatic)
                 .accessibilityIdentifier("catalog.scroll")
-                .onChange(of: container.isCatalogSearchPresented, initial: true) { _, active in
-                    if winter && active {
-                        proxy.scrollTo("catalog.intro", anchor: .top)
-                        winterSearchFocused = true
-                    }
+                .onChange(of: homeSearchRequested) { _, active in
+                    if active && !winterSearchFocused { proxy.scrollTo("catalog.intro", anchor: .top) }
                 }
                 .onChange(of: winterSearchFocused) { _, focused in
-                    if winter { container.isCatalogSearchPresented = focused }
+                    if winter && hostsAudioNavigation { container.isCatalogSearchPresented = focused }
                     if focused { proxy.scrollTo("catalog.intro", anchor: .top) }
                 }
                 }
@@ -231,6 +231,15 @@ struct CatalogView: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
                 TextField(WinterL10n.text("cat.hint"), text: $query)
                     .focused($winterSearchFocused).font(Winter.sans(14))
+                    .task(id: homeSearchRequested) {
+                        // The Home shortcut mounts a new navigation stack. Wait until the
+                        // field is attached before requesting first responder on that stack.
+                        guard homeSearchRequested, !winterSearchFocused else { return }
+                        do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                        guard !Task.isCancelled, homeSearchRequested, !winterSearchFocused,
+                              container.selectedTab == .catalog, container.presentedRoute == nil else { return }
+                        winterSearchFocused = true
+                    }
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .submitLabel(.search).accessibilityIdentifier("catalog.search")
                     .multilineTextAlignment(.leading)

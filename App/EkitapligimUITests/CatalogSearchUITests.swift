@@ -123,8 +123,11 @@ final class CatalogSearchUITests: XCTestCase {
         XCTAssertTrue(publisher.waitForExistence(timeout: 6))
         XCTAssertFalse(author.exists)
         app.buttons["catalog.clear"].tap()
-        XCTAssertFalse(publisher.exists)
-        XCTAssertFalse(app.buttons["catalog.showResults"].exists)
+        // SwiftUI can publish the new accessibility tree after tap() returns on iPad.
+        let cleared = [publisher, app.buttons["catalog.showResults"], app.buttons["catalog.clear"]].map {
+            XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: $0)
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: cleared, timeout: 4), .completed)
     }
 
     private func waitForSoftwareKeyboard(_ app: XCUIApplication) {
