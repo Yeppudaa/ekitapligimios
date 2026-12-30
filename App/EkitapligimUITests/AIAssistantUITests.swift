@@ -1,11 +1,38 @@
 import XCTest
 
 final class AIAssistantUITests: XCTestCase {
-    func testAdaptiveTabsCompactCardsAndLauncher() throws {
+    private func launchLayout(winter: Bool) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ai-ui-fixture", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launchEnvironment["AI_FIXTURE_MODE"] = "layout"
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = winter ? "1" : "0"
         app.launch()
+        return app
+    }
+
+    func testWinterLauncherOpensAndClosesPreviewAndExpandsToFullAssistant() {
+        let app = launchLayout(winter: true)
+        let launcher = app.buttons["ai-launcher"]
+        XCTAssertTrue(launcher.waitForExistence(timeout: 10))
+        launcher.tap()
+        let close = app.buttons["ai.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ai-send"].exists)
+        close.tap()
+        XCTAssertTrue(launcher.waitForExistence(timeout: 5))
+        launcher.tap()
+        let expand = app.buttons["ai.expand"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 5))
+        expand.tap()
+        let fullClose = app.buttons["layout-close-assistant"]
+        XCTAssertTrue(fullClose.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["ai-send"].exists)
+        fullClose.tap()
+        XCTAssertTrue(launcher.waitForExistence(timeout: 5))
+    }
+
+    func testAdaptiveTabsCompactCardsAndLauncher() throws {
+        let app = launchLayout(winter: false)
         let launcher = app.buttons["ai-launcher"]
         XCTAssertTrue(launcher.waitForExistence(timeout: 10))
         let tabs = ["home", "catalog", "agenda", "flow", "requests", "profile"].map {

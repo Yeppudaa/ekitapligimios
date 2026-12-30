@@ -43,7 +43,9 @@ private struct DirectoryContent: View {
                                 title: title, subtitle: WinterL10n.text(prefix + ".sub"), pictureFirst: true,
                                 aspect: 2.26, snow: false, base: kind == .author ? Color(hex: 0x060F29) : Winter.pine) {
                         searchField
-                    }.accessibilityIdentifier("directory.hero")
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("directory.hero")
                     if query.isEmpty && !model.items.isEmpty && selectedLetter == "#" {
                         WinterDirectoryShelf(kind: kind)
                     }
@@ -127,14 +129,20 @@ private struct DirectoryContent: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(accent).accessibilityHidden(true)
-            TextField(winter ? WinterL10n.text(kind == .author ? "dir.authorQuery" : "dir.publisherQuery")
-                        : DirectoryDesignL10n.text(kind == .author ? "authors.search" : "publishers.search"), text: $query)
+        let prompt = winter ? WinterL10n.text(kind == .author ? "dir.authorQuery" : "dir.publisherQuery")
+                            : DirectoryDesignL10n.text(kind == .author ? "authors.search" : "publishers.search")
+        let large = dynamicTypeSize.isAccessibilitySize
+        return HStack(spacing: 10) {
+            if !large {
+                Image(systemName: "magnifyingglass").foregroundStyle(accent).accessibilityHidden(true)
+            }
+            TextField(large ? AccountL10n.text("go") : prompt, text: $query)
                 .font(.body).foregroundStyle(DirectoryStyle.ink).tint(accent)
+                .frame(minHeight: 44)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($searchFocused).submitLabel(.search)
                 .onSubmit { searchFocused = false }
+                .accessibilityLabel(prompt)
                 .accessibilityIdentifier("directory.search")
             if !query.isEmpty {
                 Button { query = "" } label: {

@@ -118,6 +118,7 @@ final class EkitapligimUITests: XCTestCase {
 
         let buy = app.buttons["premium.vip.buy"]
         XCTAssertTrue(buy.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !buy.isHittable { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(buy.isHittable)
         XCTAssertTrue(buy.isEnabled)
         XCTAssertTrue(app.staticTexts["₺6.499,99"].exists)

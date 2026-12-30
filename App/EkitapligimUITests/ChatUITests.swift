@@ -3,11 +3,12 @@ import XCTest
 final class ChatUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func launch(largeText: Bool = false, premium: Bool = false) -> XCUIApplication {
+    private func launch(largeText: Bool = false, premium: Bool = false, winter: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-chat-ui-fixture", "-chat-narrow", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         if largeText { app.launchArguments.append("-chat-large-text") }
         if premium { app.launchArguments.append("-chat-premium-fixture") }
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = winter ? "1" : "0"
         app.launch()
         return app
     }
@@ -83,13 +84,24 @@ final class ChatUITests: XCTestCase {
     }
 
     func testPremiumAnnouncementRecipientOpensProfileWithoutRepeatingNameInBody() {
-        let app = launch(premium: true)
+        let app = launch(premium: true, winter: false)
         let member = app.buttons["chat-announcement-member-80"]
         XCTAssertTrue(member.waitForExistence(timeout: 5))
         reveal(member, in: app)
         let body = app.staticTexts["chat-announcement-body-80"]
         XCTAssertEqual(body.label, "👑 Premium üyeliğe yükseldi.")
         capture(app, name: "chat-premium-announcement-profile-link")
+        member.tap()
+        XCTAssertTrue(app.navigationBars["Ada"].waitForExistence(timeout: 5))
+    }
+
+    func testWinterPremiumAnnouncementOpensProfileAndReadsBodyOnce() {
+        let app = launch(premium: true, winter: true)
+        let member = app.buttons["chat-announcement-member-80"]
+        XCTAssertTrue(member.waitForExistence(timeout: 5))
+        reveal(member, in: app)
+        XCTAssertEqual(member.value as? String, "👑 Premium üyeliğe yükseldi.")
+        capture(app, name: "winter-chat-premium-announcement-profile-link")
         member.tap()
         XCTAssertTrue(app.navigationBars["Ada"].waitForExistence(timeout: 5))
     }

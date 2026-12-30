@@ -8,7 +8,8 @@ enum WinterCampaign {
     static func isEnabled(cached: Bool) -> Bool {
         let bundled = Bundle.main.object(forInfoDictionaryKey: "EKAppearanceIcon") as? String == "AppIconWinter"
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-modern-parity-ui-fixture"),
+        let fixtures = ["-modern-parity-ui-fixture", "-ai-ui-fixture", "-chat-ui-fixture"]
+        if ProcessInfo.processInfo.arguments.contains(where: { fixtures.contains($0) }),
            let appearance = ProcessInfo.processInfo.environment["MODERN_PARITY_WINTER"] {
             return bundled && appearance == "1"
         }

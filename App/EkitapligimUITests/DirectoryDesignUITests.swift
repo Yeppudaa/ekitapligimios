@@ -7,10 +7,11 @@ final class DirectoryDesignUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    private func launch(_ screen: String, largeText: Bool = false) -> XCUIApplication {
+    private func launch(_ screen: String, winter: Bool, largeText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-modern-parity-ui-fixture", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launchEnvironment["MODERN_PARITY_SCREEN"] = screen
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = winter ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_LARGE_TEXT"] = largeText ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_DIRECTORY_PAGES"] = "1"
         app.launch()
@@ -35,8 +36,16 @@ final class DirectoryDesignUITests: XCTestCase {
     }
 
     func testBothDirectoriesRecoverFromEmptySearchAndKeepInlineSearchUsable() {
+        checkSearch(winter: false)
+    }
+
+    func testWinterDirectoriesRecoverFromEmptySearchAndKeepInlineSearchUsable() {
+        checkSearch(winter: true)
+    }
+
+    private func checkSearch(winter: Bool) {
         for screen in ["authors", "publishers"] {
-            let app = launch(screen)
+            let app = launch(screen, winter: winter)
             capture(app, "\(screen)-scenic-header")
             let search = app.textFields["directory.search"]
             reveal(search, app: app); search.tap(); search.typeText("no-matching-directory-entry")
@@ -53,8 +62,16 @@ final class DirectoryDesignUITests: XCTestCase {
     }
 
     func testLargeTextKeepsAllAndTurkishLettersReachable() throws {
+        try checkLargeText(winter: false)
+    }
+
+    func testWinterLargeTextKeepsAllAndTurkishLettersReachable() throws {
+        try checkLargeText(winter: true)
+    }
+
+    private func checkLargeText(winter: Bool) throws {
         for screen in ["authors", "publishers"] {
-            let app = launch(screen, largeText: true)
+            let app = launch(screen, winter: winter, largeText: true)
             capture(app, "\(screen)-large-text-header")
             let all = app.buttons["directory.letter.#"]
             reveal(all, app: app)
