@@ -117,17 +117,26 @@ final class CatalogSearchUITests: XCTestCase {
         search.typeText("yarros rebecca")
         let author = app.buttons["catalog.author.rebecca-yarros"]
         XCTAssertTrue(author.waitForExistence(timeout: 6))
-        app.buttons["catalog.clear"].tap()
+        clearSearch(app, field: search, suggestion: author)
         search.typeText("is bankasi")
+        XCTAssertEqual(search.value as? String, "is bankasi")
         let publisher = app.buttons["catalog.publisher.turkiye-is-bankasi-kultur-yayinlari"]
         XCTAssertTrue(publisher.waitForExistence(timeout: 6))
         XCTAssertFalse(author.exists)
-        app.buttons["catalog.clear"].tap()
-        // SwiftUI can publish the new accessibility tree after tap() returns on iPad.
-        let cleared = [publisher, app.buttons["catalog.showResults"], app.buttons["catalog.clear"]].map {
+        clearSearch(app, field: search, suggestion: publisher)
+    }
+
+    private func clearSearch(_ app: XCUIApplication, field: XCUIElement, suggestion: XCUIElement) {
+        let clear = app.buttons["catalog.clear"]
+        XCTAssertTrue(clear.isHittable)
+        clear.tap()
+        let cleared = [suggestion, app.buttons["catalog.showResults"], clear].map {
             XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: $0)
         }
         XCTAssertEqual(XCTWaiter.wait(for: cleared, timeout: 4), .completed)
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.isEmpty || value == field.placeholderValue)
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
     }
 
     private func waitForSoftwareKeyboard(_ app: XCUIApplication) {

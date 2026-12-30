@@ -244,13 +244,21 @@ struct CatalogView: View {
                     .submitLabel(.search).accessibilityIdentifier("catalog.search")
                     .multilineTextAlignment(.leading)
                     .onSubmit { submitSearch(query) }
-                if !query.isEmpty {
-                    Button { query = ""; winterSearchFocused = true } label: {
-                        Image(systemName: "xmark").font(.system(size: 17, weight: .medium))
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.accessibilityLabel(WinterL10n.text("cat.clearSearch"))
-                        .accessibilityIdentifier("catalog.clear")
+                // Keep the editor and its clear target at fixed widths throughout editing.
+                // In particular, clearing must not resize the active iPad text field.
+                Button {
+                    query = ""
+                    submittedQuery = nil
+                    if !winterSearchFocused { winterSearchFocused = true }
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 17, weight: .medium))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
+                .accessibilityLabel(WinterL10n.text("cat.clearSearch"))
+                .accessibilityIdentifier("catalog.clear")
+                .opacity(query.isEmpty ? 0 : 1)
+                .allowsHitTesting(!query.isEmpty)
+                .accessibilityHidden(query.isEmpty)
                 Button {
                     if tooShort || searchTerm == nil { winterSearchFocused = true }
                     else { submitSearch(query) }
@@ -262,7 +270,7 @@ struct CatalogView: View {
                 }.accessibilityLabel(L10n.catalogSearchPrompt).accessibilityIdentifier("catalog.submit")
             }.foregroundStyle(Winter.ink).padding(.leading, 14).padding(.trailing, 4)
                 .frame(minHeight: 54).background(Color(hex: 0xFFF9ED), in: Capsule())
-                .overlay { Capsule().strokeBorder(Winter.gold) }.environment(\.colorScheme, .light)
+                .overlay { Capsule().strokeBorder(Winter.gold).allowsHitTesting(false) }.environment(\.colorScheme, .light)
             if typing {
                 searchFeedback
             } else if !compactSearch {
