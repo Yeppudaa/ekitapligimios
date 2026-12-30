@@ -118,7 +118,12 @@ final class EkitapligimUITests: XCTestCase {
 
         let buy = app.buttons["premium.vip.buy"]
         XCTAssertTrue(buy.waitForExistence(timeout: 10))
-        for _ in 0..<4 where !buy.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<6 where !buy.isHittable {
+            let scroll = app.scrollViews.firstMatch
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let offset = max(-160, min(160, scroll.frame.midY - buy.frame.midY))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: offset)))
+        }
         XCTAssertTrue(buy.isHittable)
         XCTAssertTrue(buy.isEnabled)
         XCTAssertTrue(app.staticTexts["₺6.499,99"].exists)
@@ -277,7 +282,7 @@ final class EkitapligimUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         let item = app.buttons["modern-menu-" + route]
         for _ in 0..<12 {
-            if item.isHittable && list.frame.contains(item.frame) {
+            if item.exists && item.isHittable && list.frame.contains(item.frame) {
                 item.tap()
                 return
             }

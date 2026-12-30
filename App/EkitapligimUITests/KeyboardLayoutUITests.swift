@@ -34,6 +34,19 @@ final class KeyboardLayoutUITests: XCTestCase {
         assertRestoredShell(app, geometry: geometry)
     }
 
+    func testWinterTabsReturnAfterKeyboardDismissal() async throws {
+        let app = launch(destination: "forum", winter: true)
+        try openForumThread(app)
+        let baseline = try await stableGeometry(app, keyboard: false, shell: true)
+        assertRestoredShell(app, geometry: baseline)
+        let editor = element("forum-reply-input", in: app)
+        let editing = try await openKeyboard(editor, in: app, shell: true)
+        assertEditorIsOutsideKeyboard(editor, geometry: editing)
+        try await dismissKeyboard(in: app)
+        let restored = try await stableGeometry(app, keyboard: false, shell: true)
+        assertRestoredShell(app, geometry: restored, baseline: baseline)
+    }
+
     func testForumKeyboardRepeatedlyOpensAndClosesWithoutRetainingItsHeight() async throws {
         let app = launch(destination: "forum")
         try openForumThread(app)
@@ -242,10 +255,11 @@ final class KeyboardLayoutUITests: XCTestCase {
         assertRestoredShell(app, geometry: afterSheet, baseline: baseline)
     }
 
-    private func launch(destination: String, largeText: Bool = false) -> XCUIApplication {
+    private func launch(destination: String, largeText: Bool = false, winter: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-modern-parity-ui-fixture", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launchEnvironment["MODERN_PARITY_SCREEN"] = "keyboard-shell"
+        app.launchEnvironment["MODERN_PARITY_WINTER"] = winter ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_KEYBOARD_DESTINATION"] = destination
         app.launchEnvironment["MODERN_PARITY_LARGE_TEXT"] = largeText ? "1" : "0"
         app.launchEnvironment["MODERN_PARITY_DARK"] = largeText ? "1" : "0"
@@ -356,7 +370,10 @@ final class KeyboardLayoutUITests: XCTestCase {
         XCTAssertTrue(valid(content), file: file, line: line)
         XCTAssertGreaterThanOrEqual(content.minX, geometry.window.minX - geometryTolerance, file: file, line: line)
         XCTAssertLessThanOrEqual(content.maxX, geometry.window.maxX + geometryTolerance, file: file, line: line)
-        for destination in ["home", "catalog", "agenda", "flow", "requests", "profile"] {
+        let destinations = app.launchEnvironment["MODERN_PARITY_WINTER"] == "1"
+            ? ["home", "community", "library", "requests", "profile"]
+            : ["home", "catalog", "agenda", "flow", "requests", "profile"]
+        for destination in destinations {
             XCTAssertTrue(app.buttons["primary-tab-\(destination)"].isHittable,
                           "Every primary destination must return after keyboard dismissal", file: file, line: line)
         }

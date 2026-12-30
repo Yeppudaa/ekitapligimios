@@ -90,22 +90,30 @@ final class HomeBookRailUITests: XCTestCase {
     }
 
     private func geometry(id: String, app: XCUIApplication) async throws -> CardGeometry {
-        // Each accessibility frame query takes a simulator round trip; allow four complete
-        // samples while retaining the stable-frame and geometry assertions below.
-        let deadline = Date().addingTimeInterval(30)
+        // Measure all four frames in one accessibility snapshot per sample.
+        let deadline = Date().addingTimeInterval(65)
         var previous: CardGeometry?
         var matches = 0
         while Date() < deadline {
-            let card = app.buttons["home.bookRail.newest.book.\(id)"]
-            let cover = element("home.book.cover.\(id)", app)
-            let title = element("home.book.title.\(id)", app)
-            let author = element("home.book.author.\(id)", app)
             let expectsAuthor = id != "900042" // This fixture deliberately omits its author.
-            if card.exists && cover.exists && title.exists,
-               finite(card.frame), finite(cover.frame), finite(title.frame),
-               !expectsAuthor || (author.exists && finite(author.frame)) {
-                let value = CardGeometry(card: card.frame, cover: cover.frame, title: title.frame,
-                                         author: expectsAuthor ? author.frame : nil)
+            if let snapshot = try? app.snapshot() {
+                var frames: [String: CGRect] = [:]
+                @MainActor func collect(_ node: any XCUIElementSnapshot) {
+                    if node.identifier.hasSuffix("." + id), finite(node.frame) {
+                        frames[node.identifier] = node.frame
+                    }
+                    for child in node.children { collect(child) }
+                }
+                collect(snapshot)
+                guard let cardFrame = frames["home.bookRail.newest.book." + id],
+                      let coverFrame = frames["home.book.cover." + id],
+                      let titleFrame = frames["home.book.title." + id],
+                      !expectsAuthor || frames["home.book.author." + id] != nil else {
+                    try await Task.sleep(nanoseconds: 150_000_000)
+                    continue
+                }
+                let value = CardGeometry(card: cardFrame, cover: coverFrame, title: titleFrame,
+                                         author: expectsAuthor ? frames["home.book.author." + id] : nil)
                 if let previous, abs(previous.card.height - value.card.height) < 0.5,
                    abs(previous.cover.height - value.cover.height) < 0.5 { matches += 1 }
                 else { matches = 0 }

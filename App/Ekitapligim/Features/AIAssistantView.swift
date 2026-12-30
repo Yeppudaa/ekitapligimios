@@ -56,27 +56,30 @@ struct AIAssistantView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
+                // Keep the first response and the changing composer inset in one layout pass.
+                VStack(alignment: .leading, spacing: 16) {
                     if !winter || !model.messages.isEmpty { quota }
                     if model.contextBookID != nil { contextCard }
                     if model.messages.isEmpty { welcome }
-                    ForEach(model.messages) { message in
-                        AIMessageView(message: message, features: model.bootstrap?.features ?? AIFeaturesDTO(),
-                            canSend: model.canSend, confirmed: model.confirmedActions,
-                            onPrompt: { send($0) }, onAction: { pendingAction = $0 })
-                    }
-                    if model.sending {
-                        HStack(spacing: 10) {
-                            ProgressView().tint(AIStyle.cyan)
-                            Text(AIL10n.text("thinking")).font(.subheadline)
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        ForEach(model.messages) { message in
+                            AIMessageView(message: message, features: model.bootstrap?.features ?? AIFeaturesDTO(),
+                                canSend: model.canSend, confirmed: model.confirmedActions,
+                                onPrompt: { send($0) }, onAction: { pendingAction = $0 })
                         }
-                        .foregroundStyle(AIStyle.muted)
-                        .padding(.horizontal, 18)
-                        .accessibilityIdentifier("ai-thinking")
+                        if model.sending {
+                            HStack(spacing: 10) {
+                                ProgressView().tint(AIStyle.cyan)
+                                Text(AIL10n.text("thinking")).font(.subheadline)
+                            }
+                            .foregroundStyle(AIStyle.muted)
+                            .padding(.horizontal, 18)
+                            .accessibilityIdentifier("ai-thinking")
+                        }
+                        feedback
+                        Color.clear.frame(height: 1).id("ai-bottom")
+                            .onAppear { atBottom = true }.onDisappear { atBottom = false }
                     }
-                    feedback
-                    Color.clear.frame(height: 1).id("ai-bottom")
-                        .onAppear { atBottom = true }.onDisappear { atBottom = false }
                 }
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)

@@ -146,9 +146,11 @@ import EkitapligimCore
         Button { act(scroll) } label: {
             WinterPill(text: actionTitle, icon: "gift.fill", arrow: canAct)
         }.buttonStyle(.plain).disabled(!canAct).opacity(canAct ? 1 : 0.65).accessibilityIdentifier("gift-wheel-spin")
-        Button(WinterL10n.text("wheel.help")) {
+        Button {
             withAnimation(reduceMotion ? nil : .easeInOut) { scroll.scrollTo("wheel.instructions", anchor: .top) }
-        }.foregroundStyle(Winter.gold).font(Winter.sans(14, bold: true)).frame(minHeight: 44)
+        } label: {
+            Text(WinterL10n.text("wheel.help")).frame(minHeight: 44).contentShape(Rectangle())
+        }.foregroundStyle(Winter.gold).font(Winter.sans(14, bold: true))
     }
 
     private func act(_ scroll: ScrollViewProxy) {
@@ -301,9 +303,13 @@ import EkitapligimCore
                     Text(WheelL10n.text("winnersDescription")).font(font(11)).lineSpacing(5).foregroundStyle(GiftWheelPalette.muted)
                 } else { entries(state.winners, history: false) }
                 if isSignedIn {
-                    Button(WheelL10n.text("refresh")) { Task { await model.controller.refresh() } }.disabled(state.busy).frame(minHeight: 44)
+                    Button { Task { await model.controller.refresh() } } label: {
+                        Text(WheelL10n.text("refresh")).frame(minHeight: 44).contentShape(Rectangle())
+                    }.disabled(state.busy)
                 }
-                Button(WheelL10n.text("liveActivity"), action: onLiveActivity).frame(minHeight: 44)
+                Button(action: onLiveActivity) {
+                    Text(WheelL10n.text("liveActivity")).frame(minHeight: 44).contentShape(Rectangle())
+                }
             }.font(font(13)).multilineTextAlignment(.center).padding(20).frame(maxWidth: .infinity)
                 .background(.white, in: RoundedRectangle(cornerRadius: 20))
                 .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GiftWheelPalette.border, lineWidth: 1))
