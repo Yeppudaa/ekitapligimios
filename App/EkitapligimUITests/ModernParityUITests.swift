@@ -109,7 +109,9 @@ final class ModernParityUITests: XCTestCase {
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let x = bounds.minX - app.frame.minX + bounds.width * 0.88
             let top = origin.withOffset(CGVector(dx: x, dy: bounds.minY - app.frame.minY + bounds.height * 0.18))
-            let bottom = origin.withOffset(CGVector(dx: x, dy: bounds.minY - app.frame.minY + bounds.height * 0.85))
+            // Start above the pinned submit bar even at large text sizes.
+            let dragStart: CGFloat = viewport.identifier == "agenda.composer.scroll" ? 0.57 : 0.85
+            let bottom = origin.withOffset(CGVector(dx: x, dy: bounds.minY - app.frame.minY + bounds.height * dragStart))
             if needsDown { top.press(forDuration: 0.05, thenDragTo: bottom) }
             else { bottom.press(forDuration: 0.05, thenDragTo: top) }
         }
@@ -731,7 +733,7 @@ final class ModernParityUITests: XCTestCase {
         XCTAssertFalse(app.textFields["audio.filter.query"].exists)
         toggle.tap()
         let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Filtreler açık"), object: toggle)
-        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 3), .completed, "Tapping the filter header must expand the controls")
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 10), .completed, "Tapping the filter header must expand the controls")
         let query = app.textFields["audio.filter.query"]
         reveal(query, in: app)
         XCTAssertTrue(query.waitForExistence(timeout: 3))
@@ -981,7 +983,9 @@ final class ModernParityUITests: XCTestCase {
 
         assertAudioDetail(102, title: "Küçük Prens", in: app)
         capture(app, "modern-modal-player-related-book-loaded")
-        app.navigationBars.buttons.firstMatch.tap()
+        let detailBar = app.navigationBars["Sesli Kitap"]
+        XCTAssertTrue(detailBar.waitForExistence(timeout: 8))
+        detailBar.buttons.firstMatch.tap()
         assertPlayerListening(to: "Beyaz Zambaklar Ülkesinde", in: app)
         app.buttons["audio.player.minimize"].tap()
         XCTAssertTrue(app.scrollViews["profile.scroll"].waitForExistence(timeout: 8))

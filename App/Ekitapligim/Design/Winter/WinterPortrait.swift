@@ -34,9 +34,16 @@ struct WinterPortrait<Details: View>: View {
                             .background(Winter.cream, in: Circle()).overlay { Circle().strokeBorder(Winter.gold) }
                     }
                 }.buttonStyle(.plain).accessibilityLabel(WinterL10n.text("portrait.edit"))
-            } else { photo }
+                    .accessibilityIdentifier(premium ? "premium.avatar.frame" : "profile.avatar.edit")
+            } else {
+                photo.accessibilityElement(children: .ignore)
+                    .accessibilityLabel(username)
+                    .accessibilityIdentifier(premium ? "premium.avatar.frame" : "member.avatar")
+            }
             HStack(spacing: 9) {
-                Text(username).font(Winter.title(27).bold()).accessibilityIdentifier("member.username")
+                Text(username).font(Winter.title(27).bold())
+                    .accessibilityIdentifier(logout == nil ? "member.username" : "profile.username")
+                    .accessibilityValue(premium ? PremiumAvatarL10n.verifiedMember : (verified ? L10n.membersVerified : ""))
                 if verified || admin || vip || premium {
                     Image(systemName: "checkmark.seal.fill").font(.system(size: 19)).foregroundStyle(accent)
                 }

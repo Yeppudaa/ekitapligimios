@@ -91,7 +91,7 @@ struct AudioBooksView: View {
                         .toolbar { Button(L10n.commonClose) { allGenres = false } }
                 }
             }
-            .sheet(isPresented: Binding(get: { winter && filtersExpanded }, set: { if !$0 { filtersExpanded = false } })) {
+            .sheet(isPresented: Binding(get: { winter && filtersExpanded }, set: { if winter && !$0 { filtersExpanded = false } })) {
                 NavigationStack {
                     ScrollView { filters.padding() }.navigationTitle(L10n.catalogFiltersTitle).navigationBarTitleDisplayMode(.inline)
                         .toolbar { Button(L10n.commonClose) { filtersExpanded = false } }
