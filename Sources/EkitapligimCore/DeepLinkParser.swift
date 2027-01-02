@@ -37,6 +37,8 @@ public enum AppRoute: Hashable, Identifiable, Sendable {
     case stats
     case myComments
     case premium
+    /// A page of the website's shop, such as `magaza/cuzdan/`.
+    case shop(page: String)
 
     public var id: String { nativeRoute }
 
@@ -78,6 +80,7 @@ public enum AppRoute: Hashable, Identifiable, Sendable {
         case .stats: "stats"
         case .myComments: "my-comments"
         case .premium: "premium"
+        case .shop(let page): "shop/" + page
         }
     }
 
@@ -146,6 +149,11 @@ public struct DeepLinkParser: Sendable {
             return .publishers
         case "book-requests":
             return .requests
+        case "magaza":
+            guard url.scheme == nil || url.scheme?.lowercased() == "https", segments.count <= 2 else { return nil }
+            let section = segments.count == 2 ? segments[1].lowercased() + "/" : ""
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery.map { "?" + $0 } ?? ""
+            return .shop(page: ReaderShopPolicy.safePage("magaza/" + section + query))
         default:
             return nil
         }
@@ -207,6 +215,7 @@ public struct DeepLinkParser: Sendable {
         case "library": return .library(tab: id ?? 0)
         case "stats": return .stats
         case "premium": return .premium
+        case "shop": return segments.count == 1 ? .shop(page: ReaderShopPolicy.front) : nil
         default: return nil
         }
     }
@@ -226,6 +235,16 @@ public struct DeepLinkParser: Sendable {
         }
 
         if normalizedAction == "book_request_new" { return .requests }
+
+        // The API falls back to the sender's profile for these; the website opens the shop.
+        switch normalizedAction {
+        case "ek_shop_gift": return .shop(page: "magaza/?hediyelerim")
+        case "ek_shop_pair", "ek_shop_paired": return .shop(page: "magaza/?ortaklik")
+        case "ek_shop_club": return .shop(page: "magaza/?odalar")
+        case "ek_shop_jeton": return .shop(page: "magaza/cuzdan/")
+        case "ek_shop_vip": return .requests
+        default: break
+        }
 
         if let socialID = Self.socialPostID(type: normalizedType, contentID: contentID), socialID > 0 {
             return .bookAgendaPost(socialID)

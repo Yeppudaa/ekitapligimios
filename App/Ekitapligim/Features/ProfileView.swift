@@ -22,6 +22,7 @@ struct ProfileView: View {
     @State private var authSheetMode: AuthFormMode?
     @State private var route: ProfileRoute?
     @State private var libraryRefreshSession: UUID?
+    @StateObject private var shelf = ReaderShelf()
 
     private var profile: ProfileDTO? { container.profileState }
     private var stats: ReadingStatsDTO? { container.readingStats }
@@ -150,6 +151,11 @@ struct ProfileView: View {
                     listedCount: container.libraryItems.count,
                     onShelfTap: { route = .library($0) }
                     )
+                }
+                ShopPocket { container.openShop($0) }
+                if let id = profile?.id {
+                    ReaderShowcase(shelf: shelf, userID: id, onShop: { container.openShop($0) },
+                                   onNative: { container.open(route: $0) })
                 }
                 sectionTabs
                 sectionContent
@@ -462,7 +468,10 @@ struct ProfileView: View {
     private func refresh() async {
         guard container.isSignedIn else { return }
         errorMessage = nil
+        container.readerShop.invalidate()
+        async let shop = container.readerShop.refresh()
         await container.refreshSessionData()
+        _ = await shop
         if container.profileState == nil {
             errorMessage = L10n.profileLoadFailed
         }
@@ -556,7 +565,7 @@ private struct ProfileHero<Actions: View>: View {
     var body: some View {
         if winter {
             WinterPortrait(username: username, avatar: profile?.avatarUrl, banner: profile?.bannerUrl,
-                           admin: isAdmin, vip: isVip, premium: isPremium, verified: isVerified, staff: profile?.isStaff == true,
+                           admin: isAdmin, vip: isVip, premium: isPremium, verified: isVerified, staff: profile?.isStaff == true, userID: profile?.id,
                            edit: profile?.canEdit == false ? nil : edit, logout: logout) {
                 if hasDates { dates }
                 actions()
@@ -571,6 +580,10 @@ private struct ProfileHero<Actions: View>: View {
         } else {
             standardHero
         }
+    }
+
+    private var standardPhoto: some View {
+        ReaderAvatar(userID: profile?.id, urlString: profile?.avatarUrl, username: username, size: 90) { usualPhoto }
     }
 
     private var standardHero: some View {
@@ -623,6 +636,7 @@ private struct ProfileHero<Actions: View>: View {
                                 }
                             }
                         }
+                        ShopCover(userID: profile?.id)
                     }
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
@@ -641,25 +655,15 @@ private struct ProfileHero<Actions: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
         return layout {
-            if isPremium {
-                PremiumAvatarFrame(size: 94) { diameter in
-                    EKAvatar(urlString: profile?.avatarUrl, username: username, size: diameter,
-                        background: Color(hex: 0xEAF3EF), foreground: EKitapligimPalette.profileTeal)
-                }
-            } else {
-                EKAvatar(urlString: profile?.avatarUrl, username: username, size: 76,
-                    background: .white.opacity(0.16), foreground: .white)
-                    .padding(4)
-                    .background(.white.opacity(0.12), in: Circle())
-                    .overlay { Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1.5) }
-                    .shadow(color: .black.opacity(0.16), radius: 8, y: 4)
-            }
+            standardPhoto
 
             VStack(alignment: .leading, spacing: 6) {
-                PremiumMemberName(username: username,
-                    isPremium: isPremium, isVerified: isVerified,
-                    badgeColor: EKitapligimPalette.profileGold,
-                    visualPrefix: isPremium ? MembershipTier.premium.namePrefix : "")
+                ReaderName(userID: profile?.id, name: username, dark: true) {
+                    PremiumMemberName(username: username,
+                        isPremium: isPremium, isVerified: isVerified,
+                        badgeColor: EKitapligimPalette.profileGold,
+                        visualPrefix: isPremium ? MembershipTier.premium.namePrefix : "")
+                }
                         .font(.title2.weight(.bold))
                         .foregroundStyle(.white)
                         .lineLimit(isPremium || dynamicTypeSize.isAccessibilitySize ? nil : 2)
@@ -679,6 +683,22 @@ private struct ProfileHero<Actions: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var usualPhoto: some View {
+        if isPremium {
+            PremiumAvatarFrame(size: 94) { diameter in
+                EKAvatar(urlString: profile?.avatarUrl, username: username, size: diameter,
+                    background: Color(hex: 0xEAF3EF), foreground: EKitapligimPalette.profileTeal)
+            }
+        } else {
+            EKAvatar(urlString: profile?.avatarUrl, username: username, size: 76,
+                background: .white.opacity(0.16), foreground: .white)
+                .padding(4)
+                .background(.white.opacity(0.12), in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1.5) }
+                .shadow(color: .black.opacity(0.16), radius: 8, y: 4)
         }
     }
 

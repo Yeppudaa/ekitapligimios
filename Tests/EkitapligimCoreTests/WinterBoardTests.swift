@@ -18,6 +18,10 @@ final class WinterBoardTests: XCTestCase {
         XCTAssertEqual(RequestBoardOrder.votes.entries(rows, status: "", query: "").first?.id, "1")
         XCTAssertEqual(RequestBoardOrder.newest.entries(rows, status: "PENDING", query: " 978 ").map(\.id), ["2"])
         XCTAssertTrue(RequestBoardOrder.featured.entries(rows, status: "ACQUIRED", query: "Ayla").isEmpty)
+        // A promoted request leads every order, but only while it is pending.
+        for order in RequestBoardOrder.allCases {
+            XCTAssertEqual(order.entries(rows, status: "", query: "", promoted: ["4", "1"]).first?.id, "4")
+        }
     }
 
     func testCatalogLengthSortAndSearch() {

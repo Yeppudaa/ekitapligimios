@@ -1,5 +1,11 @@
 # App Store Metadata Draft
 
+## 1.1.9 (60) adayı
+
+Okur Mağazası, Jeton cüzdanı ve Jeton Kazan uygulamada. Çerçeveler, isim yazıları ve profil panoraması tüm sayfalarda görünür. Kitaplara tek dokunuşla puan verilir. Kitap istekleri Jetonla öne çıkarılır.
+
+İnceleme notunda Jetonun sitede iyzico ile satıldığı açıkça yazılmalıdır. Ayrıntı: [READER_SHOP_20270102.md](READER_SHOP_20270102.md)
+
 ## TestFlight 1.1.8 (59) adayı
 
 Ana sayfadaki arama alanına dokunduğunuzda klavyenin açıldığını kontrol edin. “gizli anlarin yolcusuu” yazıp düzeltme önerisini ve Ayşe Kulin’in kitabının iki baskısını deneyin. Ardından bir yazar ve yayınevi arayın. Aramayı temizleyince önceki önerilerin kaybolduğunu kontrol edin.

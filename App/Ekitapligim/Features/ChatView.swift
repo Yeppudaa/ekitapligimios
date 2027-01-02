@@ -844,7 +844,7 @@ struct ChatMessageBubble: View {
             if message.isMine { Spacer(minLength: 20) }
             if !message.isMine {
                 MemberProfileLink(memberID: profileMemberID) {
-                    Group {
+                    ReaderAvatar(userID: profileMemberID, urlString: message.avatarUrl, username: message.username, size: 38) {
                         if winter {
                             WinterReaderPhoto(name: message.username, avatar: message.avatarUrl, size: 40,
                                               admin: message.isAdmin || message.roleType.lowercased() == "admin",
@@ -988,7 +988,7 @@ struct ChatMessageBubble: View {
 
     private var senderName: some View {
         MemberProfileLink(memberID: profileMemberID) {
-            Group {
+            ReaderName(userID: profileMemberID, name: message.username) {
                 if message.hasVipUsername {
                     ChatVipUsername(username: message.username)
                 } else if message.hasPremiumUsername {
@@ -1000,6 +1000,7 @@ struct ChatMessageBubble: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .font(.caption.weight(.bold))
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

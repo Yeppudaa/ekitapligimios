@@ -32,6 +32,8 @@ struct ModernParityUITestHost: View {
         shellNavigation = environment["MODERN_PARITY_SHELL_NAVIGATION"] == "1"
         socialNavigation = environment["MODERN_PARITY_SOCIAL_NAVIGATION"] == "1"
         ModernParityLibraryFixture.seed(book: ModernParityPayload.book(2), library: ModernParityPayload.library)
+        // A card closed in an earlier test must not stay closed here.
+        UserDefaults.standard.removeObject(forKey: "shop.daily.closed.900001")
         URLProtocol.registerClass(ModernParityProtocol.self)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ModernParityProtocol.self]
@@ -201,6 +203,10 @@ private final class ModernParityProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         guard let url = request.url else { client?.urlProtocol(self, didFailWithError: URLError(.badURL)); return }
+        if let shop = ModernParityShopFixture.response(for: request) {
+            deliver(url: url, status: 200, headers: ["Content-Type": shop.mime, "Cache-Control": "no-store"], data: shop.data)
+            return
+        }
         if url.host == "portrait.invalid", url.path == "/reader.png" {
             deliver(url: url, status: 200, headers: ["Content-Type": "image/png"],
                     data: ModernParityAgendaMediaFixture.photo)

@@ -40,13 +40,17 @@ public struct RequestBoardCounts: Equatable, Sendable {
 public enum RequestBoardOrder: Int, CaseIterable, Sendable {
     case featured, newest, votes
 
-    public func entries(_ items: [BookRequestDTO], status: String, query: String) -> [BookRequestDTO] {
+    public func entries(_ items: [BookRequestDTO], status: String, query: String,
+                        promoted: Set<String> = []) -> [BookRequestDTO] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return items.filter { item in
             (status.isEmpty || item.status.uppercased() == status)
             && (term.isEmpty || item.title.localizedStandardContains(term)
                 || item.author.localizedStandardContains(term) || item.isbn.contains(term))
         }.sorted { lhs, rhs in
+            // Promoted requests keep the first places while their book is pending, like on the website.
+            let first = lhs.allowsVote && promoted.contains(lhs.id)
+            if first != (rhs.allowsVote && promoted.contains(rhs.id)) { return first }
             if self == .featured && lhs.allowsVote != rhs.allowsVote { return lhs.allowsVote }
             if self != .newest && lhs.voteCount != rhs.voteCount { return lhs.voteCount > rhs.voteCount }
             if lhs.createdAt != rhs.createdAt { return lhs.createdAt > rhs.createdAt }

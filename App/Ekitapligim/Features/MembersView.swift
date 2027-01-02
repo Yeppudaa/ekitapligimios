@@ -136,12 +136,14 @@ private struct MemberRow: View {
             CommunityMemberAvatar(member: member, size: 58)
             VStack(alignment: .leading, spacing: 8) {
                 if member.isVipSupporter {
-                    MembershipName(username: member.username, tier: .vip)
+                    ReaderName(userID: member.id, name: member.username) { MembershipName(username: member.username, tier: .vip) }
                         .font(.headline.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                     VipBadge(compact: true)
                 } else {
-                    PremiumMemberName(username: member.username, isPremium: member.isPremium)
+                    ReaderName(userID: member.id, name: member.username) {
+                        PremiumMemberName(username: member.username, isPremium: member.isPremium)
+                    }
                         .font(.headline.weight(.bold)).foregroundStyle(CommunityStyle.ink)
                         .lineLimit(member.isPremium || dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     if member.isPremium {
@@ -183,8 +185,12 @@ struct CommunityMemberAvatar: View {
     @Environment(\.winter) private var winter
     let member: MemberDTO
     let size: CGFloat
-    @ViewBuilder
+
     var body: some View {
+        ReaderAvatar(userID: member.id, urlString: member.avatarUrl, username: member.username, size: size) { usual }
+    }
+
+    @ViewBuilder private var usual: some View {
         if winter {
             let admin = member.roleType.lowercased() == "admin"
             let framed = admin || member.isVipSupporter || member.isPremium
@@ -255,6 +261,7 @@ private struct MemberProfileContentView: View {
     @State private var messageDraft = ""
     @State private var isSendingMessage = false
     @State private var createdConversationRoute: MemberConversationRoute?
+    @StateObject private var shelf = ReaderShelf()
 
     private var isSignedIn: Bool { container.isSignedIn }
     private var isOwnProfile: Bool { container.profileState?.id == memberID }
@@ -326,6 +333,10 @@ private struct MemberProfileContentView: View {
                             }
                             memberHero(profile)
                             statsBand(profile)
+                            if profile.canViewProfile {
+                                ReaderShowcase(shelf: shelf, userID: memberID, onShop: { container.openShop($0) },
+                                               onNative: { container.open(route: $0) })
+                            }
                             sectionTabs
                             sectionContent(profile)
                         }
@@ -402,7 +413,7 @@ private struct MemberProfileContentView: View {
             let member = profile.member
             WinterPortrait(username: member.username, avatar: member.avatarUrl, banner: profile.bannerUrl,
                            admin: member.roleType.lowercased() == "admin", vip: member.isVipSupporter,
-                           premium: member.isPremium, verified: member.showVerifiedBadge, staff: member.isStaff) {
+                           premium: member.isPremium, verified: member.showVerifiedBadge, staff: member.isStaff, userID: member.id) {
                 HStack { vipChips(profile) }
                 if let joined = EKitapligimFormat.date(member.registerDate) { Text(L10n.profileJoinedOn(joined)).font(.caption) }
                 if let seen = EKitapligimFormat.date(member.lastActivity) { Text(L10n.profileLastSeen(seen)).font(.caption) }
@@ -472,12 +483,14 @@ private struct MemberProfileContentView: View {
                             Image("agenda_reader_community").resizable().scaledToFill()
                                 .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                                 .overlay(CommunityStyle.ink.opacity(0.58))
-                        }.accessibilityHidden(true)
+                        }.overlay { ShopCover(userID: member.id) }.accessibilityHidden(true)
                     }
                 VStack(spacing: 14) {
                     CommunityMemberAvatar(member: member, size: 96).padding(.top, -48)
-                    PremiumMemberName(username: member.username, isPremium: member.isPremium,
-                                      visualPrefix: member.isPremium ? MembershipTier.premium.namePrefix : "")
+                    ReaderName(userID: member.id, name: member.username) {
+                        PremiumMemberName(username: member.username, isPremium: member.isPremium,
+                                          visualPrefix: member.isPremium ? MembershipTier.premium.namePrefix : "")
+                    }
                         .font(.system(.largeTitle, design: .serif).bold())
                         .foregroundStyle(CommunityStyle.ink).multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)

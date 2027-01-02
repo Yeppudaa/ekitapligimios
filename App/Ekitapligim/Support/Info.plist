@@ -45,6 +45,8 @@
 		<string>googlechrome</string>
 		<string>googlechromes</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Okur Mağazası’nda kendi portreni hazırlarken fotoğraf çekmeyi seçersen kamera kullanılır.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>

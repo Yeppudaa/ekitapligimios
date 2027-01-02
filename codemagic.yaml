@@ -1,6 +1,6 @@
 workflows:
   ios-testflight-current:
-    name: Ekitapligim iOS TestFlight 1.1.8
+    name: Ekitapligim iOS TestFlight 1.1.9
     max_build_duration: 90
     instance_type: mac_mini_m2
     triggering:
@@ -57,11 +57,13 @@ workflows:
             -resultBundlePath "$evidence/premium-unit.xcresult" 2>&1 | tee "$evidence/premium-unit.log"
           xcodebuild test -scheme Ekitapligim "${common[@]}" \
             -only-testing:EkitapligimUITests/WinterAppearanceUITests \
+            -only-testing:EkitapligimUITests/ReaderShopUITests \
             -only-testing:EkitapligimUITests/EkitapligimUITests/testVipShowsBothPaymentMethodsAndCardOpensBillingForm \
             -resultBundlePath "$evidence/premium-ui.xcresult" 2>&1 | tee "$evidence/premium-ui.log"
           ipad=$(python3 -c 'import json, sys; runtimes = json.load(open(sys.argv[1]))["devices"]; print(next(d["udid"] for r in sorted(runtimes, reverse=True) if ".iOS-" in r for d in runtimes[r] if d["name"].startswith("iPad Pro 13-inch")))' "$evidence/simulators.json")
           xcodebuild test -scheme Ekitapligim "${common[@]/$device/$ipad}" \
             -only-testing:EkitapligimUITests/WinterAppearanceUITests \
+            -only-testing:EkitapligimUITests/ReaderShopUITests \
             -only-testing:EkitapligimUITests/EkitapligimUITests/testCaptureAppStoreScreenshots \
             -resultBundlePath "$evidence/ipad-navigation.xcresult" 2>&1 | tee "$evidence/ipad-navigation.log"
           for suite in premium-unit premium-ui ipad-navigation; do
@@ -322,6 +324,62 @@ workflows:
       - build/modern-parity-archives/forensics/*.xcresult.zip
       - build/modern-parity-archives/packaging-status.json
       - build/modern-parity-packaging.log
+
+  ios-reader-shop-validation:
+    name: Ekitapligim iOS Shop Validation (no publishing)
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: magaza-jeton-60
+          include: true
+          source: true
+      cancel_previous_builds: true
+    environment:
+      xcode: 26.3
+    cache:
+      cache_paths:
+        - .build/xcode-packages
+    scripts:
+      - name: Core suite and native project
+        script: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen generate
+          python3 Scripts/test_release_version.py
+          mkdir -p build/shop
+          swift test 2>&1 | tee build/shop/core.log
+      - name: Shop, winter, keyboard and purchase tests on iPhone and iPad with screenshots
+        script: |
+          set -uo pipefail
+          evidence="$PWD/build/shop"
+          xcrun simctl list devices available --json > "$evidence/simulators.json"
+          pick() { python3 -c 'import json, sys; runtimes = json.load(open(sys.argv[1]))["devices"]; print(next(d["udid"] for r in sorted(runtimes, reverse=True) if ".iOS-" in r for d in runtimes[r] if d["name"].startswith(sys.argv[2])))' "$evidence/simulators.json" "$1"; }
+          common=(-project Ekitapligim.xcodeproj -configuration Development
+            -clonedSourcePackagesDirPath .build/xcode-packages
+            -parallel-testing-enabled NO -test-timeouts-enabled YES
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
+            "CODE_SIGN_ENTITLEMENTS=$PWD/Scripts/ci-simulator.entitlements")
+          failed=0
+          xcodebuild test -scheme EkitapligimModernUnit "${common[@]}" -destination "platform=iOS Simulator,id=$(pick iPhone)" \
+            -only-testing:EkitapligimTests/WinterAppearanceTests -only-testing:EkitapligimTests/PremiumPurchaseTests \
+            -only-testing:EkitapligimTests/PremiumLayoutTests -only-testing:EkitapligimTests/ReadingRoomLayoutTests \
+            -only-testing:EkitapligimTests/ResponsiveComponentLayoutTests \
+            -resultBundlePath "$evidence/unit.xcresult" 2>&1 | tee "$evidence/unit.log" || failed=1
+          for kind in iPhone "iPad Pro 13-inch"; do
+            name=${kind%% *}
+            xcodebuild test -scheme Ekitapligim "${common[@]}" -destination "platform=iOS Simulator,id=$(pick "$kind")" \
+              -only-testing:EkitapligimUITests/ReaderShopUITests -only-testing:EkitapligimUITests/WinterAppearanceUITests \
+              -only-testing:EkitapligimUITests/KeyboardLayoutUITests/testBookCommentInRootRouteSheetRemainsAboveKeyboardAndRestoresShell \
+              -resultBundlePath "$evidence/$name.xcresult" 2>&1 | tee "$evidence/$name.log" || failed=1
+            xcrun xcresulttool export attachments --path "$evidence/$name.xcresult" --output-path "$evidence/$name-screenshots" || true
+          done
+          exit $failed
+    artifacts:
+      - build/shop/*.log
+      - build/shop/*-screenshots/**
 
   ios-modern-parity-validation:
     name: Ekitapligim iOS Modern Parity Validation

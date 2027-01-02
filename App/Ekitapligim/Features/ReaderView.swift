@@ -1169,6 +1169,7 @@ struct ReaderLoaderView: View {
             await load()
         }
         .preference(key: AILauncherHiddenKey.self, value: true)
+        .countsAsReading()
     }
 
     private func load() async {

@@ -10,6 +10,7 @@ struct WinterPortrait<Details: View>: View {
     let premium: Bool
     let verified: Bool
     var staff = false
+    var userID: String? = nil
     var edit: (() -> Void)? = nil
     var logout: (() -> Void)? = nil
     @ViewBuilder let details: () -> Details
@@ -41,7 +42,7 @@ struct WinterPortrait<Details: View>: View {
                     .accessibilityIdentifier(premium ? "premium.avatar.frame" : "member.avatar")
             }
             HStack(spacing: 9) {
-                Text(username).font(Winter.title(27).bold())
+                ReaderName(userID: userID, name: username, dark: true) { Text(username) }.font(Winter.title(27).bold())
                     .accessibilityIdentifier(logout == nil ? "member.username" : "profile.username")
                     .accessibilityValue(premium ? PremiumAvatarL10n.verifiedMember : (verified ? L10n.membersVerified : ""))
                 if verified || admin || vip || premium {
@@ -91,6 +92,7 @@ struct WinterPortrait<Details: View>: View {
         }
         .background(alignment: .top) {
             WinterArtwork(name: art + "_900", focus: 0.5, vertical: 0).frame(height: height)
+                .overlay { ShopCover(userID: userID) }
                 .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.74), .init(color: background, location: 1)],
                                         startPoint: .top, endPoint: .bottom))
         }
@@ -117,7 +119,7 @@ struct WinterPortrait<Details: View>: View {
     }
 
     private var photo: some View {
-        WinterReaderPhoto(name: username, avatar: avatar, size: size, admin: admin, vip: vip, premium: premium)
+        WinterReaderPhoto(name: username, avatar: avatar, size: size, admin: admin, vip: vip, premium: premium, userID: userID)
     }
 }
 
@@ -126,9 +128,15 @@ struct WinterReaderPhoto: View {
     let avatar: String?
     let size: CGFloat
     let admin, vip, premium: Bool
+    var userID: String? = nil
     private var frame: String? { admin ? "ny_admin_frame" : vip ? "ny_vip_frame" : premium ? "ny_premium_frame" : nil }
 
     var body: some View {
+        // A frame or portrait bought in the shop takes the place of the membership frame.
+        ReaderAvatar(userID: userID, urlString: avatar, username: name, size: size) { membership }
+    }
+
+    private var membership: some View {
         ZStack {
             if frame == nil {
                 Circle().fill(AngularGradient(colors: [Color(hex: 0x64C9B6), Winter.cream, Color(hex: 0x975909),

@@ -569,13 +569,15 @@ struct BookAgendaPostCard: View {
             HStack(spacing: 11) {
             if winter {
                 MembershipAvatar(tier: post.actor.membershipTier, urlString: post.actor.avatarUrl,
-                                 username: post.actor.username, size: 44)
+                                 username: post.actor.username, size: 44, userID: post.actor.id)
             } else { agendaAvatar(post.actor, size: 44, cornerRadius: 15) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(post.actor.membershipTier.namePrefix + post.actor.username)
+                    ReaderName(userID: post.actor.id, name: post.actor.username) {
+                        Text(post.actor.membershipTier.namePrefix + post.actor.username)
+                            .foregroundStyle(post.actor.membershipTier == .vip ? VipStyle.ink : EKitapligimPalette.agendaInk)
+                    }
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(post.actor.membershipTier == .vip ? VipStyle.ink : EKitapligimPalette.agendaInk)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     if post.actor.isVerified {
                         Image(systemName: "checkmark.seal.fill")
@@ -1324,9 +1326,11 @@ private struct BookAgendaCommentRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))) {
                     MemberProfileLink(memberID: comment.actor.id) {
-                        Text(comment.actor.membershipTier.namePrefix + comment.actor.username)
+                        ReaderName(userID: comment.actor.id, name: comment.actor.username) {
+                            Text(comment.actor.membershipTier.namePrefix + comment.actor.username)
+                                .foregroundStyle(comment.actor.membershipTier == .vip ? VipStyle.ink : EKitapligimPalette.agendaInk)
+                        }
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(comment.actor.membershipTier == .vip ? VipStyle.ink : EKitapligimPalette.agendaInk)
                     }
                     Spacer(minLength: 0)
                     Text(EKitapligimFormat.relativeTime(comment.createdAt))
@@ -2251,13 +2255,14 @@ private struct AgendaPreviewText: View {
 }
 
 /// Agenda author avatar with the membership frame (VIP octagon, Premium gold ring), as on Android.
-@ViewBuilder
 func agendaAvatar(_ actor: BookAgendaActorDTO, size: CGFloat, cornerRadius: CGFloat? = nil) -> some View {
-    if actor.membershipTier == .member {
-        EKAvatar(urlString: actor.avatarUrl, username: actor.username, size: size,
-                 cornerRadius: cornerRadius, background: Color(hex: 0xE7F7F7))
-    } else {
-        MembershipAvatar(tier: actor.membershipTier, urlString: actor.avatarUrl, username: actor.username,
-                         size: size, background: Color(hex: 0xE7F7F7), foreground: EKitapligimPalette.agendaTeal)
+    ReaderAvatar(userID: actor.id, urlString: actor.avatarUrl, username: actor.username, size: size) {
+        if actor.membershipTier == .member {
+            EKAvatar(urlString: actor.avatarUrl, username: actor.username, size: size,
+                     cornerRadius: cornerRadius, background: Color(hex: 0xE7F7F7))
+        } else {
+            MembershipAvatar(tier: actor.membershipTier, urlString: actor.avatarUrl, username: actor.username,
+                             size: size, background: Color(hex: 0xE7F7F7), foreground: EKitapligimPalette.agendaTeal)
+        }
     }
 }

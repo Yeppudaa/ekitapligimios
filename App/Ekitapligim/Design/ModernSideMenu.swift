@@ -234,6 +234,8 @@ struct ModernSideMenu: View {
     ] }
     private var inspiration: [ModernMenuItem] { [
         .init(.aiAssistant(bookID: nil), AIL10n.text("title"), AIL10n.text("menuSubtitle"), "sparkles", tint: Color(hex: 0x74649D)),
+        .init(.shop(page: ReaderShopPolicy.front), ShopL10n.text("title"), ShopL10n.text("menuSubtitle"), "storefront.fill", tint: Color(hex: 0x6A4BB0)),
+        .init(.shop(page: "magaza/kazan/"), ShopL10n.text("earnMenu"), ShopL10n.text("earnMenuSubtitle"), "centsign.circle.fill", tint: Color(hex: 0xB07A1B)),
         .init(.giftWheel, WheelL10n.text("title"), WheelL10n.text("menuSubtitle"), "gift.fill", tint: Color(hex: 0xAE7C34)),
         .init(.authors, L10n.menuAuthors, L10n.menuAuthorsSubtitle, "person.text.rectangle", tint: Color(hex: 0x9C7653)),
         .init(.publishers, L10n.menuPublishers, L10n.menuPublishersSubtitle, "building.2.fill")

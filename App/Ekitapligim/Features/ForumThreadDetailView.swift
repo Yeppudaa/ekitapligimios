@@ -481,22 +481,26 @@ struct ForumThreadDetailView: View {
     }
 
     private func postAuthorHeader(_ post: ForumPostDTO) -> some View {
-        HStack(spacing: 12) {
-            EKAvatar(
-                urlString: post.avatarUrl,
-                username: ForumMessageFormatting.displayUsername(post.username),
-                size: 48,
-                cornerRadius: 14,
-                background: EKitapligimPalette.forumTealSoft,
-                foreground: EKitapligimPalette.forumTeal
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(EKitapligimPalette.forumBorder, lineWidth: 0.75)
+        let name = ForumMessageFormatting.displayUsername(post.username)
+        let userID = post.userId.map { "\($0)" }
+        return HStack(spacing: 12) {
+            ReaderAvatar(userID: userID, urlString: post.avatarUrl, username: name, size: 48) {
+                EKAvatar(
+                    urlString: post.avatarUrl,
+                    username: name,
+                    size: 48,
+                    cornerRadius: 14,
+                    background: EKitapligimPalette.forumTealSoft,
+                    foreground: EKitapligimPalette.forumTeal
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(EKitapligimPalette.forumBorder, lineWidth: 0.75)
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
                 (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))) {
-                    Text(ForumMessageFormatting.displayUsername(post.username))
+                    ReaderName(userID: userID, name: name) { Text(name) }
                         .font(.subheadline.weight(.heavy))
                         .foregroundStyle(EKitapligimPalette.forumInk)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)

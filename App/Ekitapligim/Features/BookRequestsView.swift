@@ -76,7 +76,11 @@ struct BookRequestsView: View {
             configureModel()
             accessPresentation = nil; pendingAccess = nil; routeAfterAccess = nil; showCreateSheet = false
         }
-        .refreshable { await load() }
+        .refreshable {
+            async let pins = container.readerShop.refresh()
+            await load()
+            _ = await pins
+        }
         .alert(L10n.commonSuccess, isPresented: Binding(
             get: { model.statusMessage != nil && !showCreateSheet },
             set: { if !$0 { model.statusMessage = nil } }

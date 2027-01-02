@@ -25,6 +25,7 @@ final class AppContainer: ObservableObject {
             activateAssistantAccount()
             activateGiftWheelAccount()
             iyzicoCheckout.activate(account: currentAccount)
+            readerShop.activate(account: currentAccount)
         }
     }
     private var sessionGeneration = UUID()
@@ -40,6 +41,10 @@ final class AppContainer: ObservableObject {
     }
     @Published var isCatalogSearchPresented = false
     @Published var presentedRoute: AppRoute?
+    /// The shop covers the whole screen and returns to the page below it.
+    @Published var shopPage: ShopPage?
+    private var shopAfterReader: ShopPage?
+    private var routeAfterShop: AppRoute?
     /// Audio browsing uses the active page's navigation stack; the expanded player remains modal.
     @Published var audioPageRoute: AppRoute?
     /// Forum opens as main content (not a sheet) when chosen from the menu or discovery.
@@ -206,10 +211,46 @@ final class AppContainer: ObservableObject {
         return model
     }()
 
+    /// Shop styles, wallet and daily rewards. Every purchase stays on the website's own pages.
+    lazy var readerShop: ReaderShopModel = {
+        let client = apiClient
+        let service = ReaderShopRepository(webBaseURL: config.webBaseURL, tokens: tokenStore, session: audioURLSession) {
+            _ = try await client.refreshAccessToken(afterUnauthorized: $0)
+        }
+        let model = ReaderShopModel(root: config.webBaseURL, service: service)
+        model.isListening = { [weak self] in self?.audioPlayback?.playing == true }
+        return model
+    }()
+
+    func openShop(_ page: String) { open(route: .shop(page: page)) }
+
+    /// Leaves the shop and continues on one of the app's own screens.
+    func leaveShop(to route: AppRoute?) {
+        routeAfterShop = route
+        shopPage = nil
+    }
+
+    func shopClosed() {
+        // Premium may have been bought with Jeton and the portrait may have changed.
+        Task { await refreshPremiumStatus() }
+        guard let route = routeAfterShop else { return }
+        routeAfterShop = nil
+        open(route: route)
+    }
+
+    func readerClosed() {
+        guard let page = shopAfterReader else { return }
+        shopAfterReader = nil
+        shopPage = page
+    }
+
     private var currentAccountName: String? {
         if case .signedIn(let session) = authState { return session.username }
         return nil
     }
+
+    /// A guest's first launch has no account change, yet frames and promoted requests are needed.
+    func activateReaderShop() { readerShop.activate(account: currentAccountName) }
 
     private func activateGiftWheelAccount() {
         if case .signedIn(let session) = authState { giftWheelModel.controller.activate(account: session.username) }
@@ -818,6 +859,13 @@ final class AppContainer: ObservableObject {
 
     func open(route: AppRoute) {
         switch route {
+        case .shop(let page):
+            if ReaderShopPolicy.isPromotion(page), !isSignedIn { return open(route: .login) }
+            if case .reader = presentedRoute {
+                shopAfterReader = ShopPage(page: page)
+                presentedRoute = nil
+            } else { shopPage = ShopPage(page: page) }
+            return
         case .audiobooks, .audiobook, .audioLibrary:
             presentedRoute = nil
             audioPageRoute = route
@@ -845,6 +893,12 @@ final class AppContainer: ObservableObject {
         }
         presentedRoute = route
     }
+}
+
+/// Every visit gets its own identity, so the same page can be opened twice in a row.
+struct ShopPage: Identifiable, Equatable {
+    let id = UUID()
+    let page: String
 }
 
 /// The six bottom-bar destinations. Forum, personal library and directories stay in the side menu.

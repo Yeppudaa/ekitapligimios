@@ -73,10 +73,25 @@ struct RootView: View {
                 container.handleScenePhaseBackground()
             }
         }
+        .background {
+            TouchWatcher { [shop = container.readerShop] in shop.touched = Date() }
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .task(id: container.sessionRevision) {
+            container.activateReaderShop()
+            await container.readerShop.refresh()
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await container.readerShop.refresh()
+            await container.readerShop.keepSignalling()
+        }
         .sheet(item: sheetRoute) { route in
             AppRouteSheet(route: route, keyboardIsPresented: keyboardBottomInset > 0.5)
         }
+        .modifier(ShopCoverHost(active: container.presentedRoute == nil))
         .fullScreenCover(item: readerRoute, onDismiss: {
+            container.readerClosed()
             if readerRequestedPremium {
                 readerRequestedPremium = false
                 container.open(route: .premium)
@@ -89,6 +104,7 @@ struct RootView: View {
                 })
             }
         }
+        .environment(container.readerShop)
     }
 
     private var readerRoute: Binding<AppRoute?> {
@@ -110,6 +126,11 @@ struct RootView: View {
         })
     }
 
+    private var showsRewards: Bool {
+        !isMenuPresented && group == nil && keyboardBottomInset <= 0.5 && container.presentedRoute == nil
+            && container.shopPage == nil
+    }
+
     private var tabs: some View {
         GeometryReader { geometry in
             activeContent
@@ -120,6 +141,12 @@ struct RootView: View {
                 .environment(\.floatingLauncherClearance, ShellLayout.floatingLauncherClearance)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("shell.content")
+                .overlay(alignment: .bottomTrailing) {
+                    if showsRewards {
+                        ReaderRewardsView { container.openShop("magaza/kazan/") }
+                            .padding(.bottom, assistantHidden ? 14 : 84)
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if !isMenuPresented && !assistantHidden && keyboardBottomInset <= 0.5 && container.presentedRoute == nil && container.audioPageRoute == nil {
                         AIAssistantLauncher(model: container.assistantModel, isCollapsed: $assistantCollapsed) {
@@ -207,6 +234,22 @@ struct RootView: View {
     }
 }
 
+/// Presents the shop over the visible screen, whether that is a tab or a sheet.
+private struct ShopCoverHost: ViewModifier {
+    @EnvironmentObject private var container: AppContainer
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(item: Binding(get: { active ? container.shopPage : nil }, set: { value in
+            if active { container.shopPage = value }
+        }), onDismiss: { container.shopClosed() }) { visit in
+            ReaderShopView(shop: container.readerShop, page: visit.page, onClose: { container.leaveShop(to: nil) },
+                           onNative: { container.leaveShop(to: $0) })
+                .id(visit.id)
+        }
+    }
+}
+
 // MARK: - Route sunumu
 
 @MainActor
@@ -241,6 +284,7 @@ private struct AppRouteSheet: View {
                 }
         }
         .tint(EKitapligimPalette.teal)
+        .modifier(ShopCoverHost(active: true))
     }
 
     @ViewBuilder private var destination: some View {
@@ -317,6 +361,9 @@ private struct AppRouteSheet: View {
             MyCommentsView()
         case .premium:
             PremiumView()
+        case .shop:
+            // The container presents the shop above this sheet.
+            EmptyView()
         }
     }
 

@@ -1,5 +1,13 @@
 # Privacy Data Inventory
 
+## Reader shop and Jeton (1.1.9)
+
+The shop, wallet and earning pages are the website's own pages inside one WKWebView. The bearer token is sent once in an Authorization header to the first-party bridge, never in an address. The resulting web session lives in a non-persistent data store and is dropped on sign-out. Card numbers are entered only on the payment provider's page.
+
+While the app is on screen the first-party site receives one signal per minute of activity, so active time can earn Jeton. It contains the account and the last reward number, no touch positions or page contents. The server measures the time. The device stores only the day on which the daily card was closed.
+
+Members can choose a photo or film for their own shop portrait inside the shop. iOS may offer the camera there, which is why `NSCameraUsageDescription` exists. The app itself never opens the camera. Existing UserID, PurchaseHistory, ProductInteraction, PhotosorVideos and OtherUserContent declarations cover this data. No SDK, tracker or new recipient is added.
+
 ## Seasonal appearance
 
 The existing public statistics response may set one device-local Boolean in UserDefaults (`appearance.new_year_2027`). The app keeps the last explicit value across sessions. The snow controls are per-view state. The shelf uses the existing first-party HTTPS cover host. Its public titles and identifiers ship in the app. This appearance adds no account fields, trackers, analytics events, permissions or new external recipients. The existing UserDefaults declaration applies.

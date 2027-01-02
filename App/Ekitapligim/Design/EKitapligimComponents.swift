@@ -624,26 +624,30 @@ struct EKChatPreviewMessageRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 9) {
-            EKAvatar(
-                urlString: message.avatarUrl,
-                username: message.username,
-                size: 30,
-                background: message.isMine ? EKitapligimPalette.chatTealSoft : Color(hex: 0xEDF4F4),
-                foreground: EKitapligimPalette.chatTeal
-            )
+            ReaderAvatar(userID: message.userId, urlString: message.avatarUrl, username: message.username, size: 30) {
+                EKAvatar(
+                    urlString: message.avatarUrl,
+                    username: message.username,
+                    size: 30,
+                    background: message.isMine ? EKitapligimPalette.chatTealSoft : Color(hex: 0xEDF4F4),
+                    foreground: EKitapligimPalette.chatTeal
+                )
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    if message.hasVipUsername {
-                        ChatVipUsername(username: message.username, compact: true)
-                    } else if message.hasPremiumUsername {
-                        ChatPremiumUsername(username: message.username)
-                    } else {
-                        Text(message.username)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(message.isBot ? Color(hex: 0x95610A) : EKitapligimPalette.chatTeal)
-                            .lineLimit(1)
+                    ReaderName(userID: message.userId, name: message.username) {
+                        if message.hasVipUsername {
+                            ChatVipUsername(username: message.username, compact: true)
+                        } else if message.hasPremiumUsername {
+                            ChatPremiumUsername(username: message.username)
+                        } else {
+                            Text(message.username)
+                                .foregroundStyle(message.isBot ? Color(hex: 0x95610A) : EKitapligimPalette.chatTeal)
+                                .lineLimit(1)
+                        }
                     }
+                    .font(.caption2.weight(.bold))
                     if message.isAdmin || message.isModerator || message.isStaff {
                         Text(roleLabel)
                             .font(.system(size: 7, weight: .heavy))

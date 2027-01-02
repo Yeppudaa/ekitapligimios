@@ -131,8 +131,14 @@ struct MembershipAvatar: View {
     var size: CGFloat = 44
     var background: Color = EKitapligimPalette.tealSoft
     var foreground: Color = EKitapligimPalette.teal
+    var userID: String? = nil
 
     var body: some View {
+        ReaderAvatar(userID: userID, urlString: urlString, username: username, size: size,
+                     background: background, foreground: foreground) { usual }
+    }
+
+    @ViewBuilder private var usual: some View {
         if winter {
             WinterReaderPhoto(name: username, avatar: urlString, size: size, admin: false,
                               vip: tier == .vip, premium: tier == .premium)

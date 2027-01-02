@@ -136,8 +136,10 @@ private struct ConversationRow: View {
             (dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                 : AnyLayout(HStackLayout(alignment: .top, spacing: 13))) {
-                EKAvatar(urlString: avatarURL, username: avatarName, size: 52, cornerRadius: 18,
-                         background: style.soft, foreground: style.accent)
+                ReaderAvatar(userID: avatarID, urlString: avatarURL, username: avatarName, size: 52) {
+                    EKAvatar(urlString: avatarURL, username: avatarName, size: 52, cornerRadius: 18,
+                             background: style.soft, foreground: style.accent)
+                }
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(conversation.title).font(.headline.weight(conversation.isUnread ? .bold : .semibold))
@@ -194,6 +196,12 @@ private struct ConversationRow: View {
             return url
         }
         return conversation.participants.first?.avatarUrl ?? ""
+    }
+
+    /// The member whose photo is shown, so the frame always belongs to the same person.
+    private var avatarID: String? {
+        if let message = conversation.lastMessage, message.avatarUrl.isEmpty == false { return "\(message.userId)" }
+        return conversation.participants.first?.id
     }
 
     private var avatarName: String {
@@ -466,15 +474,22 @@ private struct ConversationMessageCard: View {
             HStack(alignment: .center, spacing: 12) {
                 MemberProfileLink(memberID: message.userId) {
                     HStack(alignment: .center, spacing: 12) {
-                        EKAvatar(
-                            urlString: message.avatarUrl,
-                            username: ForumMessageFormatting.displayUsername(message.username),
-                            size: 44,
-                            cornerRadius: 12
-                        )
+                        ReaderAvatar(userID: "\(message.userId)", urlString: message.avatarUrl,
+                                     username: ForumMessageFormatting.displayUsername(message.username), size: 44) {
+                            EKAvatar(
+                                urlString: message.avatarUrl,
+                                username: ForumMessageFormatting.displayUsername(message.username),
+                                size: 44,
+                                cornerRadius: 12
+                            )
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))) {
-                                Text(ForumMessageFormatting.displayUsername(message.username))
+                                ReaderName(userID: "\(message.userId)",
+                                           name: ForumMessageFormatting.displayUsername(message.username),
+                                           dark: scheme == .dark) {
+                                    Text(ForumMessageFormatting.displayUsername(message.username))
+                                }
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(style.ink)
                                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)

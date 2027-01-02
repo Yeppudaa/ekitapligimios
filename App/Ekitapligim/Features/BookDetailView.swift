@@ -54,7 +54,9 @@ struct BookDetailView: View {
     private var commentsLastPage: Int { loading.commentsLastPage }
     @State private var commentText = ""
     @FocusState private var isCommentFocused: Bool
-    @State private var commentRating = 5
+    @State private var vote = BookVote()
+    @State private var isVoting = false
+    @State private var voteMessage: String?
     @State private var isSubmittingComment = false
     private var commentsError: String? { loading.commentsError }
     @State private var showingCommentLoginAlert = false
@@ -124,6 +126,11 @@ struct BookDetailView: View {
             else { androidBookTopBar }
         }
         .task(id: bookID) { await load() }
+        .task(id: VoteVisit(bookID: bookID, session: container.sessionRevision)) {
+            vote = BookVote()
+            voteMessage = nil
+            await loadVote()
+        }
         .onDisappear {
             isCommentFocused = false
             loading.cancel()
@@ -294,7 +301,7 @@ struct BookDetailView: View {
 
     @ViewBuilder private func heroStatistics(_ book: BookDTO) -> some View {
         Label {
-            Text(String(format: "%.1f", book.rating ?? 0))
+            Text(String(format: "%.1f", vote.count > 0 ? vote.average : book.rating ?? 0))
                 .foregroundStyle(Color(hex: 0x12252C))
         } icon: {
             Image(systemName: "star.fill").foregroundStyle(Color(hex: 0xD08A27))
@@ -842,7 +849,7 @@ struct BookDetailView: View {
                 guard let userID = comment.userId else { return true }
                 return !container.blockedUserIDs.contains(userID)
             }) { comment in
-                BookCommentRow(comment: comment) {
+                BookCommentRow(comment: comment, writer: vote.writers[comment.id]) {
                     if let userID = comment.userId {
                         loading.comments.removeAll { $0.userId == userID }
                     }
@@ -898,22 +905,42 @@ struct BookDetailView: View {
     private var commentsComposer: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.bookCommentsYourRating)
+                Text(vote.own > 0 ? ShopL10n.text("vote.own", String(vote.own)) : ShopL10n.text("vote.none"))
                     .font(.subheadline)
                     .foregroundStyle(Color(hex: 0x56666C))
                     .fixedSize(horizontal: false, vertical: true)
+                // One touch saves the vote, like the stars on the website. The comment is a separate choice.
                 HStack(spacing: 6) {
                     ForEach(1...5, id: \.self) { value in
-                        Button { commentRating = value } label: {
-                            Image(systemName: value <= commentRating ? "star.fill" : "star")
+                        Button { Task { await saveVote(value) } } label: {
+                            Image(systemName: value <= vote.own ? "star.fill" : "star")
                                 .font(.system(size: 24))
                                 .foregroundStyle(Color(hex: 0xD08A27))
                                 .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(L10n.bookCommentsRating(value))
+                        .accessibilityAddTraits(value == vote.own ? .isSelected : [])
+                        .accessibilityIdentifier("book-vote-\(value)")
                     }
+                    if isVoting { ProgressView().tint(Color(hex: 0xD08A27)) }
                 }
+                .disabled(isVoting)
+                Text(vote.count > 0 ? ShopL10n.text("vote.average", ShopL10n.rating(vote.average), ShopL10n.coins(vote.count))
+                     : ShopL10n.text("vote.first"))
+                    .font(.footnote).foregroundStyle(Color(hex: 0x56666C))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("book-vote-average")
+                if let voteMessage {
+                    Text(voteMessage).font(.footnote.weight(.semibold)).foregroundStyle(EKitapligimPalette.tealDark)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("book-vote-message")
+                }
+                if vote.voteReward > 0 { CoinHint(text: ShopL10n.text("vote.reward", ShopL10n.coins(vote.voteReward))) }
+            }
+            if vote.commentReward > 0 {
+                CoinHint(text: ShopL10n.text("comment.reward", ShopL10n.coins(vote.commentLength), ShopL10n.coins(vote.commentReward)))
             }
             TextField(L10n.bookCommentsPlaceholder, text: $commentText, axis: .vertical)
                 .focused($isCommentFocused)
@@ -972,6 +999,8 @@ struct BookDetailView: View {
             try await container.updateBookShelf(book: book, state: state)
             shelfUpdateFailed = false
             shelfStatusMessage = shelfLabel(for: state)
+            container.readerShop.nudge()
+            await loadVote()
         } catch is CancellationError { }
         catch {
             shelfUpdateFailed = true
@@ -1011,6 +1040,38 @@ struct BookDetailView: View {
         await loading.loadComments(reset: reset) { try await repository.comments(bookID: id, page: $0) }
     }
 
+    private struct VoteVisit: Equatable {
+        let bookID: Int
+        let session: UUID
+    }
+
+    private func loadVote() async {
+        let session = container.sessionRevision
+        let id = bookID
+        guard let fresh = try? await container.readerShop.vote(bookID: id),
+              id == bookID, session == container.sessionRevision, !Task.isCancelled else { return }
+        vote = fresh
+    }
+
+    private func saveVote(_ stars: Int) async {
+        guard isSignedIn, !isVoting else { return }
+        isVoting = true
+        voteMessage = nil
+        defer { isVoting = false }
+        do {
+            _ = try await container.books.createComment(bookID: bookID, message: "", rating: stars)
+            // The server is asked again, so the stars always show what was really saved.
+            vote.own = stars
+            await loadVote()
+            voteMessage = ShopL10n.text(vote.own == stars ? "vote.saved" : "vote.failed")
+            container.readerShop.nudge()
+        } catch {
+            await loadVote()
+            // The server explains refusals, such as community rules that were not accepted yet.
+            voteMessage = (error as? APIClientError)?.serverMessage ?? ShopL10n.text("vote.failed")
+        }
+    }
+
     private func submitComment() async {
         let message = commentText.trimmed
         guard isSignedIn, !message.isEmpty, !isSubmittingComment else { return }
@@ -1021,11 +1082,13 @@ struct BookDetailView: View {
         isSubmittingComment = true
         defer { isSubmittingComment = false }
         do {
-            _ = try await container.books.createComment(bookID: bookID, message: message, rating: commentRating)
+            _ = try await container.books.createComment(bookID: bookID, message: message, rating: 0)
             commentText = ""
+            container.readerShop.nudge()
             await loadComments(reset: true)
+            await loadVote()
         } catch {
-            loading.commentsError = L10n.bookCommentsSubmitFailed
+            loading.commentsError = (error as? APIClientError)?.serverMessage ?? L10n.bookCommentsSubmitFailed
         }
     }
 
@@ -1295,7 +1358,10 @@ private struct SimilarBookCard: View {
 private struct BookCommentRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let comment: BookCommentDTO
+    var writer: BookVote.Writer?
     let onBlocked: () -> Void
+
+    private var userID: String? { comment.userId.map { "\($0)" } ?? writer?.userID }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1304,21 +1370,33 @@ private struct BookCommentRow: View {
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
             headerLayout {
                 MemberProfileLink(memberID: comment.userId) {
-                    Text(comment.username)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Color(hex: 0x0D3037))
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 9) {
+                        ReaderAvatar(userID: userID, urlString: writer?.photo, username: comment.username, size: 36,
+                                     background: Color(hex: 0xE8EFEA), foreground: Color(hex: 0x153F45)) {
+                            EKAvatar(urlString: writer?.photo, username: comment.username, size: 36,
+                                     background: Color(hex: 0xE8EFEA), foreground: Color(hex: 0x153F45))
+                        }.accessibilityHidden(true)
+                        ReaderName(userID: userID, name: comment.username) { Text(comment.username) }
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Color(hex: 0x0D3037))
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 2) {
-                    ForEach(1...5, id: \.self) { value in
-                        Image(systemName: value <= comment.rating ? "star.fill" : "star")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(hex: 0xD08A27))
+                if comment.rating > 0 {
+                    HStack(spacing: 1) {
+                        ForEach(1...5, id: \.self) { value in
+                            Image(systemName: value <= comment.rating ? "star.fill" : "star")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color(hex: 0xD08A27))
+                        }
                     }
+                    .fixedSize()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.bookCommentsRating(comment.rating))
                 }
-                .accessibilityLabel(L10n.bookCommentsRating(comment.rating))
                 if let postID = Int(comment.id) {
                     UGCSafetyMenu(type: .bookComment, contentID: postID, userID: comment.userId, onBlocked: onBlocked)
                 }

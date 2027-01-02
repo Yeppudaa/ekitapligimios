@@ -192,7 +192,7 @@ struct LiveActivityRow: View {
         return layout {
             if let actor = item.actor {
                 Button { if let route = item.memberDestination { container.open(route: route) } } label: {
-                    MembershipAvatar(tier: item.actorTier, urlString: actor.avatarUrl, username: actor.username, size: 40)
+                    MembershipAvatar(tier: item.actorTier, urlString: actor.avatarUrl, username: actor.username, size: 40, userID: actor.id)
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: kind.systemImage).font(.system(size: 12)).foregroundStyle(.white)
                                 .frame(width: 18, height: 18).background(kind.tint, in: Circle())
@@ -229,7 +229,8 @@ struct LiveActivityRow: View {
     @ViewBuilder private var winterActor: some View {
         if let actor = item.actor {
             Button { if let route = item.memberDestination { container.open(route: route) } } label: {
-                Text(item.actorTier.namePrefix + actor.username).font(Winter.sans(13, bold: true))
+                ReaderName(userID: actor.id, name: actor.username) { Text(item.actorTier.namePrefix + actor.username) }
+                    .font(Winter.sans(13, bold: true))
                     .foregroundStyle(Winter.ink).fixedSize(horizontal: false, vertical: true)
             }.disabled(item.memberDestination == nil)
         }
@@ -331,10 +332,11 @@ struct LiveActivityRow: View {
                 Button { container.open(route: route) } label: {
                     HStack(spacing: 9) {
                         MembershipAvatar(tier: item.actorTier, urlString: actor.avatarUrl, username: actor.username,
-                                         size: item.actorTier == .member ? 30 : 34)
-                        Text(item.actorTier.namePrefix + actor.username).font(.subheadline.weight(.bold))
-                            .foregroundStyle(item.actorTier == .vip ? VipStyle.ink : CommunityStyle.teal)
-                            .fixedSize(horizontal: false, vertical: true)
+                                         size: item.actorTier == .member ? 30 : 34, userID: actor.id)
+                        ReaderName(userID: actor.id, name: actor.username) {
+                            Text(item.actorTier.namePrefix + actor.username)
+                                .foregroundStyle(item.actorTier == .vip ? VipStyle.ink : CommunityStyle.teal)
+                        }.font(.subheadline.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                     }.frame(minHeight: 44)
                 }.buttonStyle(.plain).accessibilityIdentifier("live.member.\(item.id)")
                     .accessibilityHint(CommunityDesignL10n.text("activity.member"))
@@ -554,7 +556,7 @@ struct RecentPremiumMembersStrip: View {
                         } label: {
                             VStack(spacing: 6) {
                                 MembershipAvatar(tier: member.membershipTier, urlString: member.avatarUrl,
-                                                 username: member.username, size: 52)
+                                                 username: member.username, size: 52, userID: member.id)
                                 Text(member.membershipTier.namePrefix + member.username)
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(member.membershipTier == .vip ? VipStyle.ink : EKitapligimPalette.ink)

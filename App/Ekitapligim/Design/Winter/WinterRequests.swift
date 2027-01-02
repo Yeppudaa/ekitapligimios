@@ -28,7 +28,7 @@ struct WinterRequests: View {
         let items = rows
         let counts = RequestBoardCounts(stats: model.stats, loadedItems: items)
         let arrivals = items.filter { $0.fulfilledBookID != nil }
-        let matches = order.entries(items, status: status, query: query)
+        let matches = order.entries(items, status: status, query: query, promoted: container.readerShop.summary?.pins ?? [])
         ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
@@ -50,7 +50,10 @@ struct WinterRequests: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 540 : 300), spacing: 14,
                                                  alignment: .top)], spacing: 14) {
                         ForEach(matches) { item in
-                            WinterRequestLetter(item: item, busy: model.votingID != nil, vote: { vote(item) }) {
+                            WinterRequestLetter(item: item, busy: model.votingID != nil,
+                                                promoted: container.readerShop.summary?.pins.contains(item.id) == true,
+                                                promote: { container.openShop("book-requests/?oneCikar=\(item.id)") },
+                                                vote: { vote(item) }) {
                                 if let id = item.userId { model.removeUser(id) }
                             }
                         }
@@ -209,6 +212,8 @@ private struct WinterArrivals: View {
 private struct WinterRequestLetter: View {
     let item: BookRequestDTO
     let busy: Bool
+    let promoted: Bool
+    let promote: () -> Void
     let vote: () -> Void
     let blocked: () -> Void
     @State private var expanded = false
@@ -219,11 +224,12 @@ private struct WinterRequestLetter: View {
         VStack(alignment: .leading, spacing: 4) {
             letter(full: false)
             Divider()
+            if item.allowsVote && !promoted { promotion }
             actions
         }
         .padding(12).background(LinearGradient(colors: [.white, Color(hex: 0xFFFAF0)],
             startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18))
-        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(line) }
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(promoted ? Color(hex: 0xE0A83C) : line, lineWidth: promoted ? 2 : 1) }
         .sheet(isPresented: $expanded) {
             NavigationStack {
                 ScrollView { VStack { letter(full: true); actions }.padding() }
@@ -238,6 +244,14 @@ private struct WinterRequestLetter: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
+                    if promoted {
+                        Label(ShopL10n.text("pin.on"), systemImage: "crown.fill")
+                            .font(Winter.sans(12, bold: true)).foregroundStyle(Color(hex: 0x583410))
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(LinearGradient(colors: [Color(hex: 0xFFE6A9), Color(hex: 0xF4C36E)],
+                                startPoint: .leading, endPoint: .trailing), in: Capsule())
+                            .accessibilityIdentifier("request.promoted." + item.id)
+                    }
                     Text(WinterL10n.text(item.allowsVote ? "rq.pending" : item.isAcquired ? "rq.acquired" : "rq.rejected"))
                         .font(Winter.sans(12, bold: true)).foregroundStyle(tint)
                         .padding(.horizontal, 10).padding(.vertical, 4).background(tint.opacity(0.1), in: Capsule())
@@ -270,6 +284,16 @@ private struct WinterRequestLetter: View {
                 }
             }.font(Winter.sans(12)).frame(minHeight: 46)
         }
+    }
+
+    private var promotion: some View {
+        Button(action: promote) {
+            Label(ShopL10n.text("pin.action"), systemImage: "crown.fill")
+                .font(Winter.sans(13, bold: true)).foregroundStyle(Color(hex: 0x7A4A00))
+                .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44)
+                .background(Color(hex: 0xFFF3D6), in: Capsule())
+                .contentShape(Capsule())
+        }.disabled(busy).accessibilityIdentifier("request.promote." + item.id)
     }
 
     private var actions: some View {

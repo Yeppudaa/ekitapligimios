@@ -993,7 +993,9 @@ struct HomeAgendaCard: View {
                 agendaAvatar(post.actor, size: 32)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(post.actor.membershipTier.namePrefix + post.actor.username)
+                    ReaderName(userID: post.actor.id, name: post.actor.username) {
+                        Text(post.actor.membershipTier.namePrefix + post.actor.username)
+                    }
                         .font(.caption.weight(.semibold))
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     if post.createdAt > 0 {

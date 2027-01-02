@@ -27,6 +27,8 @@ Permanent rules for future Codex sessions working on Ekitapligim iOS.
   Exception decided by the product owner on 2026-12-06: Premium offers "Kredi kartı ile öde" (website
   iyzico checkout) next to the unchanged "App Store ile öde". Keep both paths; see
   PREMIUM_CHECKOUT_PARITY_20261206.md for the App Review risk.
+  Extended by the product owner on 2027-01-02: the reader shop opens the website's own wallet, where Jeton
+  is bought through iyzico. Only these shop pages use a web view; see READER_SHOP_20270102.md.
 
 ## Testing Expectations
 - Add tests for API request construction, decoding, error mapping, auth transitions, token refresh, reading progress, downloads, deep links, and account deletion.
